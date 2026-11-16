@@ -84,7 +84,7 @@ echo $OUTPUT->header();
 <div id="full-leftright" class="flex h-screen bg-gray-100 dark:bg-gray-900">
 
     <!-- SIDEBAR -->
-    <aside class="w-80 text-white flex flex-col rounded-r-2xl" style="background:#003152">
+    <aside class="w-80 text-white flex flex-col rounded-r-2xl" style="background:#11192c">
         <div class="relative">
             <?php
             global $CFG;

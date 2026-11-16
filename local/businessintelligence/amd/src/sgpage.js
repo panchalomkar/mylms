@@ -44,7 +44,9 @@ function(Ajax, Str, Charts, Filters) {
         'sga_col_improvement', 'sga_col_improvement_info', 'sga_compspopup', 'sga_compspopup_info', 'sga_weakpopup',
         'sga_weakpopup_info', 'sga_col_compname', 'sga_col_competency', 'sga_col_competency_info', 'sga_col_type',
         'sga_col_status', 'sga_col_status_info', 'sga_col_noassessments', 'sga_col_avgscore', 'sga_col_weakusers',
-        'sga_col_severity', 'sga_col_score', 'sga_col_previous', 'sga_col_progress', 'sga_col_weakzone',
+        'sga_col_severity', 'sga_col_competent', 'sga_col_competent_info', 'sga_col_competent_user_info',
+        'sga_col_weak_user_info', 'sga_competentpopup', 'sga_competentpopup_info', 'sga_col_devusers',
+        'sga_col_weakzone_info', 'sga_col_score', 'sga_col_previous', 'sga_col_progress', 'sga_col_weakzone',
         'sga_userpopup', 'sga_userpopup_desc', 'sga_avgscore'];
 
     // ------------------------------------------------------------------------------------------------------------
@@ -237,7 +239,8 @@ function(Ajax, Str, Charts, Filters) {
                 {k: 'designation', label: str.lp_col_designation, info: str.sga_col_designation_info, text: true},
                 {k: 'assessed', label: str.sga_col_assessed, info: str.sga_col_assessed_info},
                 {k: 'avg', label: str.sga_col_avg, info: str.sga_col_avg_info},
-                {k: 'weak', label: str.sga_col_weak, info: str.sga_col_needimprovement_info},
+                {k: 'weak', label: str.sga_col_weak, info: str.sga_col_weak_user_info},
+                {k: 'competent', label: str.sga_col_competent, info: str.sga_col_competent_user_info},
                 {k: 'improvement', label: str.sga_col_improvement, info: str.sga_col_improvement_info, text: true,
                     badge: true},
                 {k: 'action', label: str.lp_col_action, action: true}
@@ -251,6 +254,7 @@ function(Ajax, Str, Charts, Filters) {
             {k: 'assessed', label: str.sga_col_assessed, info: str.sga_col_assessed_info},
             {k: 'assessments', label: str.sga_col_assessments, info: str.sga_col_assessments_info},
             {k: 'weak', label: str.sga_col_weak, info: str.sga_col_weak_info, link: 'weak'},
+            {k: 'competent', label: str.sga_col_competent, info: str.sga_col_competent_info, link: 'competent'},
             {k: 'needimprovement', label: str.sga_col_needimprovement, info: str.sga_col_needimprovement_info},
             {k: 'action', label: str.lp_col_action, action: true}
         ];
@@ -506,13 +510,15 @@ function(Ajax, Str, Charts, Filters) {
                     a.addEventListener('click', function() {
                         if (c.link === 'weak') {
                             weakModal(r);
+                        } else if (c.link === 'competent') {
+                            competentModal(r);
                         } else {
                             compsModal(r);
                         }
                     });
                     td.appendChild(a);
                 } else if (c.badge) {
-                    td.appendChild(el('span', 'lbi-badge-status is-' + (r.weak > 0 ? 'yes' : 'no'), r[c.k]));
+                    td.appendChild(el('span', 'lbi-badge-status is-' + (r.improvementflag ? 'yes' : 'no'), r[c.k]));
                 } else if (c.k === 'name') {
                     td.appendChild(el('span', 'lbi-lp-name', r.name));
                 } else if (c.text) {
@@ -781,14 +787,32 @@ function(Ajax, Str, Charts, Filters) {
     function weakModal(r) {
         groupModal(fmtstr(str.sga_weakpopup, r.name), str.sga_weakpopup_info, 'weak', r, function(d, holder) {
             holder.appendChild(simpleTable(
-                [{label: str.sga_col_competency}, {label: str.sga_col_avgscore}, {label: str.sga_col_weakusers},
-                    {label: str.sga_col_severity}],
+                [{label: str.sga_col_competency}, {label: str.sga_col_avgscore}, {label: str.sga_col_usersassessed},
+                    {label: str.sga_col_devusers}, {label: str.sga_col_weakusers}, {label: str.sga_col_severity}],
                 d.weak.map(function(c) {
-                    return [c.name, num(c.avg), num(c.weakusers),
+                    return [c.name, num(c.avg), num(c.users), num(c.devusers), num(c.weakusers),
                         el('span', 'lbi-badge-status is-sev-' + c.severity, c.severitylabel)];
                 })
             ));
         });
+    }
+
+    /**
+     * Competent-competency-count popup.
+     *
+     * @param {Object} r row
+     */
+    function competentModal(r) {
+        groupModal(fmtstr(str.sga_competentpopup, r.name), str.sga_competentpopup_info, 'competent', r,
+            function(d, holder) {
+                holder.appendChild(simpleTable(
+                    [{label: str.sga_col_competency}, {label: str.sga_col_type}, {label: str.sga_col_usersassessed},
+                        {label: str.sga_col_noassessments}, {label: str.sga_col_avgscore}],
+                    d.competent.map(function(c) {
+                        return [c.name, c.type, num(c.users), num(c.assessments), num(c.avg)];
+                    })
+                ));
+            });
     }
 
     /**
@@ -817,19 +841,28 @@ function(Ajax, Str, Charts, Filters) {
             who.appendChild(el('p', 'lbi-profile-meta', u.meta));
             left.appendChild(who);
             var right = el('div', 'lbi-profile-right');
-            right.appendChild(el('p', '', u.email));
+            var pl = function(ic, text) {
+                var p = el('p', 'lbi-profile-line');
+                var i = el('span', 'lbi-profile-ic');
+                i.innerHTML = icons[ic] || '';
+                p.appendChild(i);
+                p.appendChild(el('span', '', text));
+                return p;
+            };
+            right.appendChild(pl('st-mail', u.email));
             if (u.manager) {
-                right.appendChild(el('p', '', fmtstr(str.lp_reportingmanager, u.manager)));
+                right.appendChild(pl('st-manager', fmtstr(str.lp_reportingmanager, u.manager)));
             }
             prof.appendChild(left);
             prof.appendChild(right);
             holder.appendChild(prof);
 
-            var stats = el('div', 'lbi-modal-stats');
+            var stats = el('div', 'lbi-modal-stats is-5');
             [[str.sga_col_assessed, num(u.assessed), 'st-competencies', 'primary'],
                 [str.sga_col_avg, num(u.avg), 'st-pct', 'accent'],
                 [str.sga_col_weak, num(u.weak), 'st-weak', 'destructive'],
-                [str.sga_col_improvement, u.improvement, 'st-improve', u.weak > 0 ? 'destructive' : 'success']
+                [str.sga_col_competent, num(u.competent), 'st-green', 'success'],
+                [str.sga_col_improvement, u.improvement, 'st-improve', u.improvementflag ? 'destructive' : 'success']
             ].forEach(function(s) {
                 var b = el('div', 'lbi-modal-stat has-icon');
                 var ic = el('span', 'lbi-modal-stat-icon is-' + s[3]);
@@ -846,7 +879,7 @@ function(Ajax, Str, Charts, Filters) {
             holder.appendChild(simpleTable(
                 [{label: str.sga_col_competency, info: str.sga_col_competency_info}, {label: str.sga_col_score},
                     {label: str.sga_col_previous}, {label: str.sga_col_progress},
-                    {label: str.sga_col_status, info: str.sga_col_status_info}, {label: str.sga_col_weakzone}],
+                    {label: str.sga_col_status, info: str.sga_col_status_info}, {label: str.sga_col_weakzone, info: str.sga_col_weakzone_info}],
                 u.competencies.map(function(c) {
                     var prog = c.progress === '' ? '—' :
                         el('span', c.trend === 'up' ? 'lbi-sga-up' : (c.trend === 'down' ? 'lbi-sga-down' : ''), c.progress);

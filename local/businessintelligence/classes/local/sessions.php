@@ -24,6 +24,7 @@ namespace local_businessintelligence\local;
  *     'id' => 'ilt-12', 'source' => 'ilt|zoom|gmeet', 'type' => 'f2f|online',
  *     'start' => int, 'secs' => int (scheduled length),
  *     'trainers' => int[] (ILT instructors / session roles, Zoom & Meet instructors set on the activity),
+ *     'exttrainers' => int[] (external trainers of the Trainer Directory mapped on the session / activity),
  *     'att' => [userid => ['state' => 'attended|partial|noshow|booked', 'secs' => int]],
  *   ]
  *
@@ -57,6 +58,29 @@ class sessions {
             return $a['start'] <=> $b['start'];
         });
         return $out;
+    }
+
+    /**
+     * Seat capacity of ILT (face-to-face) sessions: session id => capacity. Unlimited (0) capacities are left out.
+     *
+     * @param int[] $ids ILT session ids
+     * @return array
+     */
+    public static function ilt_capacities(array $ids): array {
+        global $DB;
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if (!$ids) {
+            return [];
+        }
+        $mod = clean_param((string)source::config('iltmodule', 'ilt'), PARAM_ALPHANUMEXT);
+        foreach (array_unique([$mod, 'ilt', 'facetoface']) as $c) {
+            if ($c && source::has_table($c . '_sessions')) {
+                [$in, $params] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED);
+                return array_map('intval', $DB->get_records_select_menu($c . '_sessions', "id {$in} AND capacity > 0",
+                    $params, '', 'id, capacity'));
+            }
+        }
+        return [];
     }
 
     /**
@@ -100,6 +124,7 @@ class sessions {
                 'start' => (int)$r->tstart,
                 'secs' => max(0, (int)$r->secs),
                 'trainers' => [],
+                'exttrainers' => [],
                 'att' => [],
             ];
         }
@@ -174,6 +199,16 @@ class sessions {
                 foreach ($uids as $uid) {
                     $sessions[$sid]['trainers'][$uid] = $uid;
                 }
+            }
+            // External trainers (Trainer Directory) mapped on the session.
+            if (source::has_field($mod . '_sessions', 'extinstructors')) {
+                $p = new params();
+                $in = $p->in($chunk);
+                $rs = $DB->get_recordset_sql("SELECT id, extinstructors FROM {{$mod}_sessions} WHERE id {$in}", $p->values);
+                foreach ($rs as $r) {
+                    $sessions[(int)$r->id]['exttrainers'] = instructors::ids($r->extinstructors);
+                }
+                $rs->close();
             }
         }
         foreach ($sessions as &$s) {
@@ -332,6 +367,36 @@ class sessions {
     }
 
     /**
+     * External trainers (Trainer Directory ids) mapped on Zoom / Google Meet activities ("extinstructors" column,
+     * used when the activity's trainer type is External).
+     *
+     * @param string $table activity table (zoom, googlemeet)
+     * @param int[] $instanceids
+     * @return array instanceid => int[] local_bi_ext_trainer ids
+     */
+    public static function activity_external(string $table, array $instanceids): array {
+        global $DB;
+        $out = [];
+        if (!$instanceids || !source::has_field($table, 'extinstructors')) {
+            return $out;
+        }
+        foreach (array_chunk(array_values(array_unique($instanceids)), 1000) as $chunk) {
+            $p = new params();
+            $in = $p->in($chunk);
+            $rs = $DB->get_recordset_sql("SELECT id, extinstructors FROM {{$table}} WHERE id {$in}", $p->values);
+            foreach ($rs as $r) {
+                $ids = array_values(array_unique(array_filter(array_map('intval', preg_split('/[\s,;|]+/',
+                    (string)$r->extinstructors)))));
+                if ($ids) {
+                    $out[(int)$r->id] = $ids;
+                }
+            }
+            $rs->close();
+        }
+        return $out;
+    }
+
+    /**
      * Activity names by instance id.
      *
      * @param string $table
@@ -376,6 +441,9 @@ class sessions {
         $inst = $hasz ? self::activity_instructors('zoom', array_map(function($r) {
             return (int)$r->zoomid;
         }, $rows)) : [];
+        $ext = $hasz ? self::activity_external('zoom', array_map(function($r) {
+            return (int)$r->zoomid;
+        }, $rows)) : [];
         $names = $hasz ? self::activity_names('zoom', array_map(function($r) {
             return (int)$r->zoomid;
         }, $rows)) : [];
@@ -384,7 +452,8 @@ class sessions {
             $sessions[(int)$r->id] = [
                 'id' => 'zoom-' . $r->id, 'source' => 'zoom', 'type' => 'online',
                 'start' => (int)$r->start_time, 'secs' => $secs,
-                'trainers' => $hasz ? ($inst[(int)$r->zoomid] ?? []) : [], 'att' => [],
+                'trainers' => $hasz ? ($inst[(int)$r->zoomid] ?? []) : [],
+                'exttrainers' => $hasz ? ($ext[(int)$r->zoomid] ?? []) : [], 'att' => [],
                 'end' => (int)$r->start_time + $secs, 'name' => $hasz ? ($names[(int)$r->zoomid] ?? '') : '',
             ];
         }
@@ -429,6 +498,9 @@ class sessions {
         $inst = $fk ? self::activity_instructors($mod, array_map(function($r) {
             return (int)$r->instanceid;
         }, $rows)) : [];
+        $ext = $fk ? self::activity_external($mod, array_map(function($r) {
+            return (int)$r->instanceid;
+        }, $rows)) : [];
         $names = $fk ? self::activity_names($mod, array_map(function($r) {
             return (int)$r->instanceid;
         }, $rows)) : [];
@@ -436,7 +508,8 @@ class sessions {
             $out[] = [
                 'id' => 'gmeet-' . $r->id, 'source' => 'gmeet', 'type' => 'online',
                 'start' => (int)$r->eventdate, 'secs' => $hasdur ? (int)$r->duration * 60 : 0,
-                'trainers' => $fk ? ($inst[(int)$r->instanceid] ?? []) : [], 'att' => [],
+                'trainers' => $fk ? ($inst[(int)$r->instanceid] ?? []) : [],
+                'exttrainers' => $fk ? ($ext[(int)$r->instanceid] ?? []) : [], 'att' => [],
                 'end' => (int)$r->eventdate + ($hasdur ? (int)$r->duration * 60 : 0),
                 'name' => $fk ? ($names[(int)$r->instanceid] ?? '') : '',
             ];

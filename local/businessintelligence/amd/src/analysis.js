@@ -28,10 +28,12 @@ function(Ajax, Str, Charts, Filters) {
     var root, report, state, path = [], level = null, overview = null, token = 0, str = {}, icons = {};
     var view = {sort: null, dir: -1, q: '', page: 1, per: 10, f: {}, chip: ''};
     var lastFocus = null;
+    // Chart picker selections (chart title => {key: true}); kept while the filters change.
+    var picks = {};
 
     var STRINGS = ['chart_alarming', 'chart_moderate', 'chart_ontarget', 'nodata', 'value', 'users', 'outof5', 'norating',
         'loaderror', 'notset', 'lp_orgoverview', 'an_level', 'lp_showing', 'lp_lastrefreshed', 'an_all', 'an_sortby',
-        'an_allfilter'];
+        'an_allfilter', 'an_pick_btn', 'an_pick_all', 'an_pick_top', 'an_pick_clear', 'an_pick_nomatch', 'an_pick_none'];
 
     // ------------------------------------------------------------------------------------------------------------
     // Helpers.
@@ -217,11 +219,211 @@ function(Ajax, Str, Charts, Filters) {
             card.appendChild(bar);
             sortStacked(c, c.sorts[0].series);
         }
+        if (c.picker && c.data && c.data.rows) {
+            return pickerCard(card, head, box, c);
+        }
         card.appendChild(box);
         // Draw after the card is in the DOM.
         window.requestAnimationFrame(function() {
             drawChart(box, c);
         });
+        return card;
+    }
+
+    /**
+     * Zone chart with an item picker: top N by default, a search + checkbox dropdown to compare any items.
+     *
+     * @param {HTMLElement} card
+     * @param {HTMLElement} head
+     * @param {HTMLElement} box
+     * @param {Object} c chart spec with picker {top, label, search}
+     * @return {HTMLElement}
+     */
+    function pickerCard(card, head, box, c) {
+        var all = c.data.rows.map(function(r, i) {
+            r.key = r.key === undefined ? String(i) : String(r.key);
+            return r;
+        });
+        var top = c.picker.top || 10;
+        var id = 'p' + Math.random().toString(36).slice(2, 9);
+        var sel = picks[c.title];
+        var defaults = function() {
+            var o = {};
+            all.slice(0, top).forEach(function(r) {
+                o[r.key] = true;
+            });
+            return o;
+        };
+        if (!sel || !all.some(function(r) {
+            return sel[r.key];
+        })) {
+            sel = defaults();
+        }
+        picks[c.title] = sel;
+
+        var wrap = el('div', 'lbi-an-pick lbi-noprint');
+        var btn = el('button', 'lbi-an-pick-btn');
+        btn.type = 'button';
+        btn.setAttribute('aria-haspopup', 'true');
+        btn.setAttribute('aria-expanded', 'false');
+        btn.setAttribute('aria-controls', id);
+        var btntext = el('span', 'lbi-an-pick-btntext');
+        btn.appendChild(btntext);
+        var caret = el('span', 'lbi-an-pick-caret');
+        caret.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" ' +
+            'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+        btn.appendChild(caret);
+        wrap.appendChild(btn);
+
+        var panel = el('div', 'lbi-an-pick-panel');
+        panel.id = id;
+        panel.hidden = true;
+        var sw = el('div', 'lbi-an-pick-search');
+        sw.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" ' +
+            'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/>' +
+            '<path d="m21 21-4.3-4.3"/></svg>';
+        var q = el('input');
+        q.type = 'search';
+        q.placeholder = c.picker.search || '';
+        q.setAttribute('aria-label', c.picker.search || '');
+        sw.appendChild(q);
+        panel.appendChild(sw);
+        var actions = el('div', 'lbi-an-pick-actions');
+        var mk = function(text, fn) {
+            var a = el('button', 'lbi-an-pick-link', text);
+            a.type = 'button';
+            a.addEventListener('click', fn);
+            actions.appendChild(a);
+        };
+        panel.appendChild(actions);
+        var list = el('div', 'lbi-an-pick-list');
+        list.setAttribute('role', 'group');
+        panel.appendChild(list);
+        var nomatch = el('p', 'lbi-an-pick-nomatch', str.an_pick_nomatch);
+        nomatch.hidden = true;
+        panel.appendChild(nomatch);
+        wrap.appendChild(panel);
+
+        var boxes = [];
+        all.forEach(function(r) {
+            var lab = el('label', 'lbi-an-pick-item');
+            var cb = el('input');
+            cb.type = 'checkbox';
+            cb.value = r.key;
+            cb.checked = !!sel[r.key];
+            lab.appendChild(cb);
+            lab.appendChild(el('span', 'lbi-an-pick-name', r.label));
+            lab.title = r.label;
+            cb.addEventListener('change', function() {
+                if (cb.checked) {
+                    sel[r.key] = true;
+                } else {
+                    delete sel[r.key];
+                }
+                redraw();
+            });
+            boxes.push({cb: cb, lab: lab, r: r});
+            list.appendChild(lab);
+        });
+        var setAll = function(fn) {
+            boxes.forEach(function(b, i) {
+                b.cb.checked = fn(b, i);
+                if (b.cb.checked) {
+                    sel[b.r.key] = true;
+                } else {
+                    delete sel[b.r.key];
+                }
+            });
+            redraw();
+        };
+        mk(str.an_pick_all, function() {
+            setAll(function() {
+                return true;
+            });
+        });
+        mk(fmtstr(str.an_pick_top, top), function() {
+            setAll(function(b, i) {
+                return i < top;
+            });
+        });
+        mk(str.an_pick_clear, function() {
+            setAll(function() {
+                return false;
+            });
+        });
+        q.addEventListener('input', function() {
+            var t = q.value.trim().toLowerCase();
+            var shown = 0;
+            boxes.forEach(function(b) {
+                var ok = !t || String(b.r.label).toLowerCase().indexOf(t) >= 0;
+                b.lab.hidden = !ok;
+                shown += ok ? 1 : 0;
+            });
+            nomatch.hidden = shown > 0;
+        });
+
+        var open = function(yes) {
+            panel.hidden = !yes;
+            btn.setAttribute('aria-expanded', yes ? 'true' : 'false');
+            wrap.classList.toggle('is-open', yes);
+            if (yes) {
+                q.focus();
+            }
+        };
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            open(panel.hidden);
+        });
+        panel.addEventListener('click', function(e) {
+            e.stopPropagation();
+        });
+        wrap.lbiClose = function() {
+            open(false);
+        };
+        if (!pickerCard.bound) {
+            pickerCard.bound = true;
+            document.addEventListener('click', function() {
+                document.querySelectorAll('.lbi-an-pick.is-open').forEach(function(w) {
+                    if (w.lbiClose) {
+                        w.lbiClose();
+                    }
+                });
+            });
+        }
+        wrap.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && !panel.hidden) {
+                open(false);
+                btn.focus();
+            }
+        });
+
+        var empty = el('p', 'lbi-an-pick-empty', str.an_pick_none);
+        empty.hidden = true;
+
+        /**
+         * Draw the chart with the selected rows, in the original (ranked) order.
+         */
+        function redraw() {
+            var rows = all.filter(function(r) {
+                return sel[r.key];
+            });
+            btntext.textContent = fmtstr(str.an_pick_btn, {label: c.picker.label || '', n: rows.length, total: all.length});
+            releaseCharts(card);
+            box.innerHTML = '';
+            empty.hidden = rows.length > 0;
+            box.hidden = !rows.length;
+            if (!rows.length) {
+                return;
+            }
+            box.style.height = Math.max(190, rows.length * 50 + 112) + 'px';
+            drawChart(box, {chart: c.chart, data: {rows: rows}, opts: c.opts});
+        }
+
+        head.classList.add('has-picker');
+        head.appendChild(wrap);
+        card.appendChild(box);
+        card.appendChild(empty);
+        window.requestAnimationFrame(redraw);
         return card;
     }
 

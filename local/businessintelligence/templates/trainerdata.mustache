@@ -1,250 +1,585 @@
 {{!
     @template local_businessintelligence/trainerdata
 
-    Trainer & business data page: external trainers, training feedback and business KPI values, each with an
-    iconised form (where applicable) and a validated CSV bulk upload.
+    Trainer & Business Data: Trainer Directory, Training Details (sessions + learner feedback import wizard),
+    Training Reports and Business KPIs.
 
     Example context (json):
     {
-        "tabs": [{"key": "trainers", "label": "External Trainers", "desc": "Desc", "icon": "<svg></svg>", "active": true, "url": "#"}],
-        "sesskey": "abc", "action": "#", "backurl": "#", "backlabel": "Back", "tab": "trainers", "istrainers": true,
-        "columns": [{"name": "fullname", "required": true}], "csvhelp": "Help", "samplefile": "#"
+        "tabs": [{"key": "directory", "label": "Trainer Directory", "icon": "<svg></svg>", "active": true, "url": "#"}],
+        "sesskey": "abc", "actionurl": "#", "ajaxurl": "#", "tab": "directory", "isdirectory": true,
+        "icons": {"upload": "", "download": "", "search": ""}, "trainerjson": "[]",
+        "stats": [{"value": 5, "label": "Total trainers", "icon": ""}], "form": {"fullname": "", "email": ""},
+        "trainers": [], "hastrainers": false
     }
 }}
-<div class="lbi lbi-td" data-region="lbi-trainerdata">
-    <div class="lbi-body">
-        <header class="lbi-pagehead">
-            <div class="lbi-pagehead-text">
-                <p class="lbi-eyebrow">{{#str}}eyebrow, local_businessintelligence{{/str}}</p>
-                <div class="lbi-titlerow">
-                    <h2 class="lbi-h1">{{#str}}td_title, local_businessintelligence{{/str}}</h2>
-                </div>
-                <p class="lbi-intro">{{#str}}td_intro, local_businessintelligence{{/str}}</p>
-            </div>
-            <div class="lbi-pagehead-actions">
-                <a class="lbi-btn lbi-btn-outline" href="{{backurl}}">{{{iconback}}}<span>{{backlabel}}</span></a>
-            </div>
-        </header>
+<style>
+.Business,.lbi-tx-tab-back{display: none !important;}
 
-        <nav class="lbi-td-tabs" aria-label="{{#str}}td_title, local_businessintelligence{{/str}}">
+</style>
+
+<div class="lbi lbi-tx" data-region="lbi-trainerdata" data-tab="{{tab}}" data-ajax="{{ajaxurl}}" data-sesskey="{{sesskey}}"
+     {{#success}}data-success="{{success}}"{{/success}}>
+    <script type="application/json" data-region="trainers">{{{trainerjson}}}</script>
+    <script type="application/json" data-region="strings">{{{jsstrings}}}</script>
+    <div class="lbi-body">
+        <nav class="lbi-tx-tabs" aria-label="{{#str}}td_title, local_businessintelligence{{/str}}">
             {{#tabs}}
-            <a class="lbi-td-tab{{#active}} is-active{{/active}}" href="{{url}}" {{#active}}aria-current="page"{{/active}}>
-                <span class="lbi-td-tabicon">{{{icon}}}</span>
-                <span class="lbi-td-tabtext"><span class="lbi-td-tablabel">{{label}}</span><span class="lbi-td-tabdesc">{{desc}}</span></span>
-            </a>
+            <a class="lbi-tx-tab{{#active}} is-active{{/active}} {{label}}" href="{{url}}" {{#active}}aria-current="page"{{/active}}>{{{icon}}}<span>{{label}}</span></a>
             {{/tabs}}
+            <a class="lbi-tx-tab lbi-tx-tab-back" href="{{backurl}}">{{{icons.chart}}}<span>{{#str}}td_backtrainer, local_businessintelligence{{/str}}</span></a>
         </nav>
 
-        {{#haserrors}}
-        <div class="lbi-td-alert is-error" role="alert">{{{iconalert}}}<span>{{#str}}td_fixerrors, local_businessintelligence{{/str}}</span></div>
-        {{/haserrors}}
-
         {{#result}}
-        <div class="lbi-card lbi-td-result {{#fatal}}is-error{{/fatal}}{{^fatal}}{{#success}}is-success{{/success}}{{^success}}is-error{{/success}}{{/fatal}}" role="status">
-            {{#fatal}}<div class="lbi-td-resulthead">{{{iconalert}}}<span>{{fatal}}</span></div>{{/fatal}}
-            {{^fatal}}
-            <div class="lbi-td-resulthead">{{#success}}{{{iconcheck}}}{{/success}}{{^success}}{{{iconalert}}}{{/success}}
-                <span>{{#str}}td_importresult, local_businessintelligence, { "imported": {{imported}}, "total": {{total}} }{{/str}}</span>
+        <div class="lbi-tx-modal" data-region="resultmodal" data-open="1" hidden>
+            <div class="lbi-tx-dialog is-sm" role="dialog" aria-modal="true" aria-labelledby="lbi-tx-resulttitle">
+                <div class="lbi-tx-mhead"><h3 id="lbi-tx-resulttitle">{{#str}}td_importtitle, local_businessintelligence{{/str}}</h3>
+                    <button type="button" class="lbi-tx-close" data-action="close" aria-label="{{#str}}closebuttontitle{{/str}}">{{{icons.x}}}</button></div>
+                <div class="lbi-tx-mbody">
+                    {{#fatal}}<div class="lbi-tx-alert is-error">{{{icons.alert}}}<span>{{fatal}}</span></div>{{/fatal}}
+                    {{^fatal}}
+                    <div class="lbi-tx-resultbig {{#ok}}is-ok{{/ok}}{{^ok}}is-warn{{/ok}}">{{#ok}}{{{icons.check}}}{{/ok}}{{^ok}}{{{icons.alert}}}{{/ok}}<span>{{summary}}</span></div>
+                    {{#created}}<p class="lbi-tx-muted">{{created}}</p>{{/created}}
+                    {{#haserrors}}
+                    <p class="lbi-tx-muted">{{#str}}td_importerrors_hint, local_businessintelligence{{/str}}</p>
+                    <div class="lbi-tx-tablewrap is-scroll">
+                        <table class="lbi-tx-table">
+                            <thead><tr><th>{{#str}}td_row, local_businessintelligence{{/str}}</th><th>{{#str}}td_problem, local_businessintelligence{{/str}}</th></tr></thead>
+                            <tbody>{{#errors}}<tr><td>{{row}}</td><td>{{message}}</td></tr>{{/errors}}</tbody>
+                        </table>
+                    </div>
+                    {{/haserrors}}
+                    {{/fatal}}
+                    <div class="lbi-tx-mactions"><button type="button" class="lbi-tx-btn is-primary" data-action="close">{{#str}}td_done, local_businessintelligence{{/str}}</button></div>
+                </div>
             </div>
-            {{#haserrors}}
-            <p class="lbi-td-resultsub">{{#str}}td_importerrors, local_businessintelligence, {{errorcount}}{{/str}}</p>
-            <div class="lbi-modal-tablewrap lbi-td-errtable">
-                <table class="lbi-modal-table">
-                    <thead><tr><th>{{#str}}td_row, local_businessintelligence{{/str}}</th><th>{{#str}}td_problem, local_businessintelligence{{/str}}</th></tr></thead>
-                    <tbody>{{#errors}}<tr><td>{{row}}</td><td>{{message}}</td></tr>{{/errors}}</tbody>
-                </table>
-            </div>
-            {{/haserrors}}
-            {{/fatal}}
         </div>
         {{/result}}
 
-        <div class="lbi-td-grid{{^form}} is-single{{/form}}">
-            {{#form}}
-            <form class="lbi-card lbi-td-form" method="post" action="{{action}}" novalidate data-region="tdform">
+        {{! ============================== Trainer Directory ============================== }}
+        {{#isdirectory}}
+        <div class="lbi-tx-head">
+            <div>
+                <h2 class="lbi-tx-h1">{{#str}}td_tab_directory, local_businessintelligence{{/str}}</h2>
+                <p class="lbi-tx-sub">{{#str}}td_directory_desc, local_businessintelligence{{/str}}</p>
+            </div>
+            <div class="lbi-tx-headactions">
+                <a class="lbi-tx-btn is-outline" href="{{actionurl}}&amp;sample=trainers">{{{icons.download}}}<span>{{#str}}td_downloadtemplate, local_businessintelligence{{/str}}</span></a>
+                <button type="button" class="lbi-tx-btn is-primary" data-action="openupload">{{{icons.upload}}}<span>{{#str}}td_bulkupload, local_businessintelligence{{/str}}</span></button>
+            </div>
+        </div>
+        <div class="lbi-tx-stats is-3">
+            {{#stats}}<div class="lbi-tx-stat"><span class="lbi-tx-staticon">{{{icon}}}</span><div><div class="lbi-tx-statvalue">{{value}}</div><div class="lbi-tx-statlabel">{{label}}</div></div></div>{{/stats}}
+        </div>
+        <div class="lbi-tx-split">
+            <form class="lbi-tx-card lbi-tx-addform" method="post" action="{{actionurl}}" novalidate data-region="txform">
                 <input type="hidden" name="sesskey" value="{{sesskey}}">
-                <input type="hidden" name="action" value="{{actionname}}">
-                {{#id}}<input type="hidden" name="id" value="{{id}}">{{/id}}
-                <div class="lbi-td-formhead">
-                    <h3 class="lbi-td-formtitle">{{title}}</h3>
-                    <p class="lbi-td-req"><span class="lbi-td-star">*</span> {{#str}}td_requiredfields, local_businessintelligence{{/str}}</p>
+                <input type="hidden" name="action" value="savetrainer">
+                <h3 class="lbi-tx-h2">{{#str}}td_addexternal, local_businessintelligence{{/str}}</h3>
+                <p class="lbi-tx-sub is-small">{{#str}}td_addexternal_desc, local_businessintelligence{{/str}}</p>
+                {{#form}}
+                <div class="lbi-tx-field{{#efullname}} has-error{{/efullname}}">
+                    <label for="lbi-tx-fullname">{{#str}}td_f_fullname, local_businessintelligence{{/str}} <span class="lbi-tx-star">*</span></label>
+                    <input class="lbi-tx-input" id="lbi-tx-fullname" name="fullname" value="{{fullname}}" required maxlength="120" minlength="2" placeholder="{{#str}}td_ph_fullname, local_businessintelligence{{/str}}" autocomplete="off">
+                    <div class="lbi-tx-msg">{{efullname}}</div>
                 </div>
-                {{#notrainers}}<div class="lbi-td-alert is-warn">{{{iconalert}}}<span>{{#str}}td_notrainers, local_businessintelligence{{/str}}</span></div>{{/notrainers}}
-                {{#sections}}
-                <fieldset class="lbi-td-section">
-                    <legend class="lbi-td-legend"><span class="lbi-td-legendicon">{{{icon}}}</span>{{title}}</legend>
-                    <div class="lbi-td-fields">
-                        {{#fields}}
-                        <div class="lbi-td-field{{#wide}} is-wide{{/wide}}{{#haserror}} has-error{{/haserror}}">
-                            <label class="lbi-td-label" for="{{id}}">{{label}}{{#required}} <span class="lbi-td-star" aria-hidden="true">*</span>{{/required}}</label>
-                            <div class="lbi-td-control{{#istextarea}} is-textarea{{/istextarea}}">
-                                <span class="lbi-td-icon" aria-hidden="true">{{{icon}}}</span>
-                                {{#isinput}}
-                                <input class="lbi-td-input" type="{{type}}" id="{{id}}" name="{{name}}" value="{{value}}"
-                                    {{#placeholder}}placeholder="{{placeholder}}"{{/placeholder}} {{#required}}required aria-required="true"{{/required}}
-                                    {{#min}}min="{{min}}"{{/min}} {{#max}}max="{{max}}"{{/max}} {{#step}}step="{{step}}"{{/step}}
-                                    {{#pattern}}pattern="{{pattern}}"{{/pattern}} {{#maxlength}}maxlength="{{maxlength}}"{{/maxlength}}
-                                    {{#haserror}}aria-invalid="true"{{/haserror}} aria-describedby="{{id}}-msg">
-                                {{/isinput}}
-                                {{#istextarea}}
-                                <textarea class="lbi-td-input" id="{{id}}" name="{{name}}" rows="3" {{#placeholder}}placeholder="{{placeholder}}"{{/placeholder}}
-                                    {{#maxlength}}maxlength="{{maxlength}}"{{/maxlength}} aria-describedby="{{id}}-msg">{{value}}</textarea>
-                                {{/istextarea}}
-                                {{#isselect}}
-                                <select class="lbi-td-input" id="{{id}}" name="{{name}}" {{#required}}required aria-required="true"{{/required}} aria-describedby="{{id}}-msg">
-                                    {{#options}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/options}}
-                                </select>
-                                {{/isselect}}
-                                {{#isgroupselect}}
-                                <select class="lbi-td-input" id="{{id}}" name="{{name}}" {{#required}}required aria-required="true"{{/required}} aria-describedby="{{id}}-msg">
-                                    <option value="">{{#str}}td_choosetrainer, local_businessintelligence{{/str}}</option>
-                                    {{#groups}}<optgroup label="{{label}}">{{#options}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/options}}</optgroup>{{/groups}}
-                                </select>
-                                {{/isgroupselect}}
-                            </div>
-                            <p class="lbi-td-msg" id="{{id}}-msg">{{#haserror}}<span class="lbi-td-err">{{error}}</span>{{/haserror}}{{^haserror}}{{help}}{{/haserror}}</p>
+                <div class="lbi-tx-field{{#eemail}} has-error{{/eemail}}">
+                    <label for="lbi-tx-email">{{#str}}td_f_email, local_businessintelligence{{/str}} <span class="lbi-tx-star">*</span></label>
+                    <input class="lbi-tx-input" id="lbi-tx-email" name="email" type="email" value="{{email}}" required maxlength="100" placeholder="{{#str}}td_ph_email, local_businessintelligence{{/str}}" autocomplete="off">
+                    <div class="lbi-tx-msg">{{eemail}}</div>
+                </div>
+                {{/form}}
+                <button type="submit" class="lbi-tx-btn is-primary">{{#str}}td_savetrainer, local_businessintelligence{{/str}}</button>
+                <p class="lbi-tx-note">{{{icons.building}}}<span>{{#str}}td_internalnote, local_businessintelligence, {{trainerfield}}{{/str}}</span></p>
+            </form>
+            <div class="lbi-tx-card lbi-tx-listcard" data-region="list">
+                <div class="lbi-tx-listhead">
+                    <div><h3 class="lbi-tx-h2">{{#str}}td_alltrainers, local_businessintelligence{{/str}}</h3>
+                        <p class="lbi-tx-sub is-small">{{#str}}td_alltrainers_hint, local_businessintelligence{{/str}}</p></div>
+                    <label class="lbi-tx-search">{{{icons.search}}}<input type="search" data-region="search" placeholder="{{#str}}td_searchtrainer, local_businessintelligence{{/str}}"></label>
+                </div>
+                <div class="lbi-tx-tablewrap">
+                    <table class="lbi-tx-table" data-region="table">
+                        <thead><tr>
+                            <th>{{#str}}td_col_tid, local_businessintelligence{{/str}}</th><th>{{#str}}td_f_fullname, local_businessintelligence{{/str}}</th>
+                            <th>{{#str}}td_f_email, local_businessintelligence{{/str}}</th><th>{{#str}}td_col_type, local_businessintelligence{{/str}}</th>
+                            <th>{{#str}}td_col_source, local_businessintelligence{{/str}}</th><th class="is-right">{{#str}}td_col_actions, local_businessintelligence{{/str}}</th>
+                        </tr></thead>
+                        <tbody>
+                            {{#trainers}}
+                            <tr data-search="{{search}}">
+                                <td class="is-strong">{{tid}}</td><td>{{name}}</td><td>{{email}}</td>
+                                <td><span class="lbi-tx-badge is-{{typekey}}">{{typelabel}}</span></td>
+                                <td><span class="lbi-tx-badge is-muted">{{sourcelabel}}</span></td>
+                                <td class="is-right">
+                                    {{#external}}
+                                    <span class="lbi-tx-actions d-flex"><button type="button" class="lbi-tx-iconbtn is-edit" data-action="edittrainer" data-id="{{id}}" data-name="{{name}}" data-email="{{email}}" title="{{#str}}edit{{/str}}" aria-label="{{#str}}edit{{/str}} {{name}}">{{{icons.pencil}}}</button>
+                                    <button type="button" class="lbi-tx-iconbtn is-danger" data-action="confirm" data-form="deltrainer" data-id="{{id}}" data-title="{{#str}}td_deltrainer_title, local_businessintelligence{{/str}}" data-message="{{#str}}td_deltrainer_msg, local_businessintelligence, {{name}}{{/str}}" title="{{#str}}delete{{/str}}" aria-label="{{#str}}delete{{/str}} {{name}}">{{{icons.trash}}}</button></span>
+                                    {{/external}}
+                                    {{^external}}<span class="lbi-tx-muted is-small">{{#str}}td_managedinprofile, local_businessintelligence{{/str}}</span>{{/external}}
+                                </td>
+                            </tr>
+                            {{/trainers}}
+                        </tbody>
+                    </table>
+                    <div class="lbi-tx-empty" data-region="empty" {{#hastrainers}}hidden{{/hastrainers}}>{{#str}}td_notrainersyet, local_businessintelligence{{/str}}</div>
+                </div>
+                <div class="lbi-tx-pager" data-region="pager"></div>
+            </div>
+        </div>
+
+        <div class="lbi-tx-modal" data-region="editmodal" {{#edit}}data-open="1"{{/edit}} hidden>
+            <form class="lbi-tx-dialog is-sm" method="post" action="{{actionurl}}" novalidate data-region="txform" role="dialog" aria-modal="true" aria-labelledby="lbi-tx-edittitle">
+                <div class="lbi-tx-mhead"><h3 id="lbi-tx-edittitle">{{#str}}td_edittrainer, local_businessintelligence{{/str}}</h3>
+                    <button type="button" class="lbi-tx-close" data-action="close" aria-label="{{#str}}closebuttontitle{{/str}}">{{{icons.x}}}</button></div>
+                <div class="lbi-tx-mbody">
+                    <input type="hidden" name="sesskey" value="{{sesskey}}">
+                    <input type="hidden" name="action" value="savetrainer">
+                    <input type="hidden" name="id" value="{{edit.id}}" data-region="editid">
+                    <div class="lbi-tx-field{{#edit.efullname}} has-error{{/edit.efullname}}">
+                        <label for="lbi-tx-efullname">{{#str}}td_f_fullname, local_businessintelligence{{/str}} <span class="lbi-tx-star">*</span></label>
+                        <input class="lbi-tx-input" id="lbi-tx-efullname" name="fullname" value="{{edit.fullname}}" required maxlength="120" minlength="2" data-region="editname">
+                        <div class="lbi-tx-msg">{{edit.efullname}}</div>
+                    </div>
+                    <div class="lbi-tx-field{{#edit.eemail}} has-error{{/edit.eemail}}">
+                        <label for="lbi-tx-eemail">{{#str}}td_f_email, local_businessintelligence{{/str}} <span class="lbi-tx-star">*</span></label>
+                        <input class="lbi-tx-input" id="lbi-tx-eemail" name="email" type="email" value="{{edit.email}}" required maxlength="100" data-region="editemail">
+                        <div class="lbi-tx-msg">{{edit.eemail}}</div>
+                    </div>
+                    <div class="lbi-tx-mactions">
+                        <button type="button" class="lbi-tx-btn is-outline" data-action="close">{{#str}}cancel{{/str}}</button>
+                        <button type="submit" class="lbi-tx-btn is-primary">{{#str}}td_updatetrainer, local_businessintelligence{{/str}}</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+        <form method="post" action="{{actionurl}}" data-region="form-deltrainer" hidden>
+            <input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="deltrainer"><input type="hidden" name="id" value="">
+        </form>
+        {{/isdirectory}}
+
+        {{! ============================== Training Details ============================== }}
+        {{#issessions}}
+        <div class="lbi-tx-head">
+            <div>
+                <h2 class="lbi-tx-h1">{{#str}}td_tab_sessions, local_businessintelligence{{/str}}</h2>
+                <p class="lbi-tx-sub">{{#str}}td_sessions_desc, local_businessintelligence{{/str}}</p>
+            </div>
+            <div class="lbi-tx-headactions">
+                <a class="lbi-tx-btn is-outline" href="{{actionurl}}&amp;sample=sessions">{{{icons.download}}}<span>{{#str}}td_downloadtemplate, local_businessintelligence{{/str}}</span></a>
+                <button type="button" class="lbi-tx-btn is-primary" data-action="openupload">{{{icons.upload}}}<span>{{#str}}td_bulkupload, local_businessintelligence{{/str}}</span></button>
+            </div>
+        </div>
+        <form class="lbi-tx-card lbi-tx-sessionform" method="post" action="{{actionurl}}" novalidate data-region="sessionform">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="action" value="savesession">
+            {{#sform}}
+            <input type="hidden" name="trainer" value="{{trainer}}" data-region="trainerkey">
+            <input type="hidden" name="source" value="{{source}}" data-region="source">
+            <input type="hidden" name="sourceref" value="{{sourceref}}" data-region="sourceref">
+            <h3 class="lbi-tx-h2">{{#str}}td_recordsession, local_businessintelligence{{/str}}</h3>
+            <p class="lbi-tx-sub is-small">{{#str}}td_recordsession_desc, local_businessintelligence{{/str}}</p>
+            {{#haserrors}}<div class="lbi-tx-alert is-error">{{{icons.alert}}}<span>{{#str}}td_fixerrors, local_businessintelligence{{/str}}</span></div>{{/haserrors}}
+            <div class="lbi-tx-section">{{#str}}td_sec_trainer, local_businessintelligence{{/str}}</div>
+            <div class="lbi-tx-grid is-2">
+                <div class="lbi-tx-field{{#serr.trainertype}} has-error{{/serr.trainertype}}">
+                    <label for="lbi-tx-ttype">{{#str}}td_f_trainertype, local_businessintelligence{{/str}} <span class="lbi-tx-star">*</span></label>
+                    <select class="lbi-tx-input" id="lbi-tx-ttype" name="trainertype" data-region="trainertype" required>
+                        <option value="internal"  {{#isinternal}}selected{{/isinternal}}>{{#str}}internal, local_businessintelligence{{/str}}</option>
+                        <option value="external" {{^isinternal}}selected{{/isinternal}}>{{#str}}external, local_businessintelligence{{/str}}</option>
+                    </select>
+                    <div class="lbi-tx-msg">{{serr.trainertype}}</div>
+                </div>
+                <div class="lbi-tx-field{{#serr.trainer}} has-error{{/serr.trainer}}">
+                    <label for="lbi-tx-picker" data-region="pickerlabel" data-internal="{{#str}}td_f_internaltrainer, local_businessintelligence{{/str}}" data-external="{{#str}}td_f_externaltrainer, local_businessintelligence{{/str}}">{{#str}}td_f_externaltrainer, local_businessintelligence{{/str}} <span class="lbi-tx-star">*</span></label>
+                    <div class="lbi-tx-picker" data-region="picker" data-target="trainerkey">
+                        <div class="lbi-tx-chip" data-region="chip" hidden><span data-region="chiptext"></span><button type="button" class="lbi-tx-change" data-action="pickerchange">{{#str}}td_change, local_businessintelligence{{/str}}</button></div>
+                        <input class="lbi-tx-input" id="lbi-tx-picker" type="text" data-region="pickerinput" autocomplete="off" placeholder="{{#str}}td_searchtrainer, local_businessintelligence{{/str}}">
+                        <ul class="lbi-tx-options" data-region="options" role="listbox" hidden></ul>
+                    </div>
+                    <div class="lbi-tx-msg">{{serr.trainer}}</div>
+                </div>
+            </div>
+            <div class="lbi-tx-auto">
+                <div><label>{{#str}}td_auto_name, local_businessintelligence{{/str}}</label><input class="lbi-tx-input" data-region="autoname" readonly tabindex="-1"></div>
+                <div><label>{{#str}}td_auto_email, local_businessintelligence{{/str}}</label><input class="lbi-tx-input" data-region="autoemail" readonly tabindex="-1"></div>
+                <div><label data-region="autoidlabel" data-internal="{{#str}}td_auto_iid, local_businessintelligence{{/str}}" data-external="{{#str}}td_auto_xid, local_businessintelligence{{/str}}">{{#str}}td_auto_xid, local_businessintelligence{{/str}}</label><input class="lbi-tx-input" data-region="autoid" readonly tabindex="-1"></div>
+            </div>
+            <div class="lbi-tx-lms" data-region="lms" hidden>
+                <div class="lbi-tx-field{{#serr.sourceref}} has-error{{/serr.sourceref}}">
+                    <label for="lbi-tx-lmssel">{{{icons.link}}} {{#str}}td_f_lmssession, local_businessintelligence{{/str}}</label>
+                    <select class="lbi-tx-input" id="lbi-tx-lmssel" data-region="lmsselect"><option value="">{{#str}}td_lms_manual, local_businessintelligence{{/str}}</option></select>
+                    <div class="lbi-tx-msg" data-region="lmsmsg">{{serr.sourceref}}{{^serr.sourceref}}{{#str}}td_lms_help, local_businessintelligence{{/str}}{{/serr.sourceref}}</div>
+                </div>
+            </div>
+            <div class="lbi-tx-section">{{#str}}td_sec_session, local_businessintelligence{{/str}}</div>
+            <div class="lbi-tx-grid is-3">
+                <div class="lbi-tx-field{{#serr.trainingname}} has-error{{/serr.trainingname}}">
+                    <label for="lbi-tx-tname">{{#str}}td_f_training_name, local_businessintelligence{{/str}} <span class="lbi-tx-star">*</span></label>
+                    <input class="lbi-tx-input" id="lbi-tx-tname" name="trainingname" value="{{trainingname}}" required maxlength="255" placeholder="{{#str}}td_ph_training, local_businessintelligence{{/str}}" data-region="f-trainingname">
+                    <div class="lbi-tx-msg">{{serr.trainingname}}</div>
+                </div>
+                <div class="lbi-tx-field{{#serr.trainingdate}} has-error{{/serr.trainingdate}}">
+                    <label for="lbi-tx-tdate">{{#str}}td_f_training_date, local_businessintelligence{{/str}} <span class="lbi-tx-star">*</span></label>
+                    <input class="lbi-tx-input" id="lbi-tx-tdate" name="trainingdate" type="date" value="{{trainingdate}}" required data-region="f-trainingdate">
+                    <div class="lbi-tx-msg">{{serr.trainingdate}}</div>
+                </div>
+                <div class="lbi-tx-field{{#serr.mode}} has-error{{/serr.mode}}">
+                    <label for="lbi-tx-mode">{{#str}}td_f_mode, local_businessintelligence{{/str}} <span class="lbi-tx-star">*</span></label>
+                    <select class="lbi-tx-input" id="lbi-tx-mode" name="mode" required data-region="f-mode">{{#modes}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/modes}}</select>
+                    <div class="lbi-tx-msg">{{serr.mode}}</div>
+                </div>
+                <div class="lbi-tx-field{{#serr.starttime}} has-error{{/serr.starttime}}">
+                    <label for="lbi-tx-start">{{#str}}td_f_start_time, local_businessintelligence{{/str}} <span class="lbi-tx-star">*</span></label>
+                    <input class="lbi-tx-input" id="lbi-tx-start" name="starttime" type="time" value="{{starttime}}" required data-region="f-starttime">
+                    <div class="lbi-tx-msg">{{serr.starttime}}</div>
+                </div>
+                <div class="lbi-tx-field{{#serr.endtime}} has-error{{/serr.endtime}}">
+                    <label for="lbi-tx-end">{{#str}}td_f_end_time, local_businessintelligence{{/str}} <span class="lbi-tx-star">*</span></label>
+                    <input class="lbi-tx-input" id="lbi-tx-end" name="endtime" type="time" value="{{endtime}}" required data-region="f-endtime">
+                    <div class="lbi-tx-msg">{{serr.endtime}}</div>
+                </div>
+                <div class="lbi-tx-field d-none{{#serr.attendees}} has-error{{/serr.attendees}}">
+                    <label for="lbi-tx-att">{{#str}}td_f_attendees, local_businessintelligence{{/str}}</label>
+                    <input class="lbi-tx-input" id="lbi-tx-att" name="attendees" type="number" min="0" max="10000" step="1" value="{{attendees}}" placeholder="{{#str}}td_ph_attendees, local_businessintelligence{{/str}}" data-region="f-attendees">
+                    <div class="lbi-tx-msg">{{serr.attendees}}</div>
+                </div>
+                <div class="lbi-tx-field">
+                    <label for="lbi-tx-dur">{{#str}}td_f_duration_auto, local_businessintelligence{{/str}}</label>
+                    <input class="lbi-tx-input" id="lbi-tx-dur" data-region="duration" readonly tabindex="-1" value="—">
+                    <div class="lbi-tx-msg">{{#str}}td_duration_help, local_businessintelligence{{/str}}</div>
+                </div>
+            </div>
+            {{/sform}}
+            <button type="submit" class="lbi-tx-btn is-primary">{{#str}}td_savesession, local_businessintelligence{{/str}}</button>
+        </form>
+
+        <div class="lbi-tx-card lbi-tx-listcard" data-region="list">
+            <div class="lbi-tx-listhead">
+                <div><h3 class="lbi-tx-h2">{{#str}}td_allsessions, local_businessintelligence{{/str}}</h3><p class="lbi-tx-sub is-small">{{sessioncount}}</p></div>
+                <label class="lbi-tx-search">{{{icons.search}}}<input type="search" data-region="search" placeholder="{{#str}}td_searchsession, local_businessintelligence{{/str}}"></label>
+            </div>
+            <div class="lbi-tx-tablewrap">
+                <table class="lbi-tx-table is-sessions" data-region="table">
+                    <thead><tr>
+                        <th>{{#str}}td_col_id, local_businessintelligence{{/str}}</th><th>{{#str}}td_f_trainer, local_businessintelligence{{/str}}</th>
+                        <th>{{#str}}td_col_training, local_businessintelligence{{/str}}</th><th>{{#str}}td_col_datetime, local_businessintelligence{{/str}}</th>
+                        <th>{{#str}}td_f_mode, local_businessintelligence{{/str}}</th><th>{{#str}}td_col_dur, local_businessintelligence{{/str}}</th>
+                        <th class="is-num">{{#str}}td_col_particip, local_businessintelligence{{/str}}</th><th class="is-num">{{#str}}td_col_subm, local_businessintelligence{{/str}}</th>
+                        <th class="is-num">{{#str}}td_col_pend, local_businessintelligence{{/str}}</th><th>{{#str}}td_col_feedback, local_businessintelligence{{/str}}</th>
+                        <th class="is-right">{{#str}}td_col_actions, local_businessintelligence{{/str}}</th>
+                    </tr></thead>
+                    <tbody>
+                        {{#sessions}}
+                        <tr data-search="{{search}}">
+                            <td class="is-strong">{{sid}}</td>
+                            <td><div class="lbi-tx-strong">{{trainer}}</div><span class="lbi-tx-badge is-{{typekey}} is-xs">{{typelabel}}</span></td>
+                            <td>{{training}}</td>
+                            <td><div>{{date}}</div><div class="lbi-tx-muted">{{start}}–{{end}}</div></td>
+                            <td>{{modelabel}}</td><td>{{dur}}</td>
+                            <td class="is-num">{{attendees}}</td><td class="is-num is-strong">{{submitted}}</td><td class="is-num">{{pending}}</td>
+                            <td><span class="lbi-tx-badge is-fb-{{state}} is-xs">{{statelabel}}</span><div class="lbi-tx-bar"><span style="width: {{pct}}%"></span></div><div class="lbi-tx-muted is-small">{{subtext}}</div></td>
+                            <td class="is-right is-nowrap">
+                                <button type="button" class="lbi-tx-iconbtn is-primary" data-action="feedback" data-session="{{json}}" title="{{#str}}td_uploadfeedback, local_businessintelligence{{/str}}" aria-label="{{#str}}td_uploadfeedback, local_businessintelligence{{/str}}">{{{icons.upload}}}</button>
+                                <button type="button" class="lbi-tx-iconbtn is-danger" data-action="confirm" data-form="delsession" data-id="{{id}}" data-title="{{#str}}td_delsession_title, local_businessintelligence{{/str}}" data-message="{{#str}}td_delsession_msg, local_businessintelligence, {{sid}}{{/str}}" title="{{#str}}delete{{/str}}" aria-label="{{#str}}delete{{/str}}">{{{icons.trash}}}</button>
+                            </td>
+                        </tr>
+                        {{/sessions}}
+                    </tbody>
+                </table>
+                <div class="lbi-tx-empty" data-region="empty" {{#hassessions}}hidden{{/hassessions}}>{{#str}}td_nosessionsyet, local_businessintelligence{{/str}}</div>
+            </div>
+            <div class="lbi-tx-pager" data-region="pager"></div>
+        </div>
+        <form method="post" action="{{actionurl}}" data-region="form-delsession" hidden>
+            <input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="delsession"><input type="hidden" name="id" value="">
+        </form>
+
+        {{! Learner feedback import wizard. }}
+        <div class="lbi-tx-modal" data-region="wizard" hidden>
+            <div class="lbi-tx-dialog is-lg" role="dialog" aria-modal="true" aria-labelledby="lbi-tx-wiztitle">
+                <div class="lbi-tx-mhead"><h3 id="lbi-tx-wiztitle" data-region="wiztitle"></h3>
+                    <button type="button" class="lbi-tx-close" data-action="close" aria-label="{{#str}}closebuttontitle{{/str}}">{{{icons.x}}}</button></div>
+                <div class="lbi-tx-mbody">
+                    <div class="lbi-tx-section lbi-tx-wsection"><span class="lbi-tx-wicon">{{{icons.lock}}}</span>{{#str}}td_lockedsession, local_businessintelligence{{/str}}</div>
+                    <div class="lbi-tx-locked" data-region="locked"></div>
+                    <div class="lbi-tx-statusbox has-icon"><span class="lbi-tx-wicon is-lg">{{{icons.chart}}}</span><div><strong data-region="wizstatus"></strong><span data-region="wizbatch"></span></div></div>
+                    <div class="lbi-tx-steps" data-region="steps">
+                        <span class="lbi-tx-step" data-step="1"><span class="lbi-tx-stepicon">{{{icons.upload}}}</span>{{#str}}td_step1, local_businessintelligence{{/str}}</span>
+                        <span class="lbi-tx-step" data-step="2"><span class="lbi-tx-stepicon">{{{icons.columns}}}</span>{{#str}}td_step2, local_businessintelligence{{/str}}</span>
+                        <span class="lbi-tx-step" data-step="3"><span class="lbi-tx-stepicon">{{{icons.shieldcheck}}}</span>{{#str}}td_step3, local_businessintelligence{{/str}}</span>
+                        <span class="lbi-tx-step" data-step="4"><span class="lbi-tx-stepicon">{{{icons.check}}}</span>{{#str}}td_step4, local_businessintelligence{{/str}}</span>
+                    </div>
+                    <div class="lbi-tx-alert is-error" data-region="wizerror" hidden>{{{icons.alert}}}<span></span></div>
+                    <div hidden data-region="wicons"><span data-icon="user">{{{icons.user}}}</span><span data-icon="mail">{{{icons.mail}}}</span><span data-icon="book">{{{icons.book}}}</span><span data-icon="calendar">{{{icons.calendar}}}</span><span data-icon="monitor">{{{icons.monitor}}}</span><span data-icon="clock">{{{icons.clock}}}</span><span data-icon="total">{{{icons.layers}}}</span><span data-icon="duplicate">{{{icons.copy}}}</span><span data-icon="eligible">{{{icons.check}}}</span><span data-icon="invalid">{{{icons.circlex}}}</span></div>
+                    <div data-pane="1">
+                        <div class="lbi-tx-rowbtns">
+                            <a class="lbi-tx-btn is-outline" href="{{actionurl}}&amp;sample=feedback">{{{icons.download}}}<span>{{#str}}td_downloadsample, local_businessintelligence{{/str}}</span></a>
+                            <label class="lbi-tx-btn is-primary lbi-tx-filebtn">{{{icons.spreadsheet}}}<span>{{#str}}td_choosecsv, local_businessintelligence{{/str}}</span><input type="file" accept=".csv,text/csv" data-region="fbfile"></label>
                         </div>
-                        {{/fields}}
+                        <p class="lbi-tx-muted is-small">{{#str}}td_fb_expected, local_businessintelligence{{/str}}</p>
                     </div>
-                </fieldset>
-                {{/sections}}
-                <div class="lbi-td-actions">
-                    {{#editing}}<a class="lbi-btn lbi-btn-outline" href="{{cancelurl}}">{{#str}}cancel{{/str}}</a>{{/editing}}
-                    <button type="submit" class="lbi-btn lbi-btn-primary lbi-td-submit">{{{iconsave}}}<span>{{submit}}</span></button>
+                    <div data-pane="2" hidden>
+                        <div class="lbi-tx-tablewrap">
+                            <table class="lbi-tx-table">
+                                <thead><tr><th>{{#str}}td_col_column, local_businessintelligence{{/str}}</th><th>{{#str}}td_col_qtext, local_businessintelligence{{/str}}</th>
+                                    <th>{{#str}}td_col_rtype, local_businessintelligence{{/str}}</th><th>{{#str}}td_col_options, local_businessintelligence{{/str}}</th>
+                                    <th>{{#str}}td_col_samples, local_businessintelligence{{/str}}</th></tr></thead>
+                                <tbody data-region="maprows"></tbody>
+                            </table>
+                        </div>
+                        <p class="lbi-tx-muted is-small" data-region="identity"></p>
+                        <div class="lbi-tx-rowbtns">
+                            <button type="button" class="lbi-tx-btn is-primary" data-action="validate">{{{icons.shieldcheck}}}<span>{{#str}}td_validate, local_businessintelligence{{/str}}</span></button>
+                            <button type="button" class="lbi-tx-btn is-outline" data-action="restart">{{{icons.restart}}}<span>{{#str}}td_startover, local_businessintelligence{{/str}}</span></button>
+                        </div>
+                    </div>
+                    <div data-pane="3" hidden>
+                        <div class="lbi-tx-stats is-4 is-compact" data-region="checkstats"></div>
+                        <div class="lbi-tx-tablewrap is-scroll">
+                            <table class="lbi-tx-table">
+                                <thead><tr><th>{{#str}}td_row, local_businessintelligence{{/str}}</th><th>{{#str}}td_col_learnerid, local_businessintelligence{{/str}}</th>
+                                    <th>{{#str}}td_col_learneremail, local_businessintelligence{{/str}}</th><th>{{#str}}td_col_answers, local_businessintelligence{{/str}}</th>
+                                    <th>{{#str}}status{{/str}}</th><th>{{#str}}td_col_reason, local_businessintelligence{{/str}}</th></tr></thead>
+                                <tbody data-region="checkrows"></tbody>
+                            </table>
+                        </div>
+                        <div class="lbi-tx-rowbtns">
+                            <button type="button" class="lbi-tx-btn is-primary" data-action="import">{{{icons.upload}}}<span data-region="importlabel"></span></button>
+                            <button type="button" class="lbi-tx-btn is-outline" data-action="restart">{{{icons.restart}}}<span>{{#str}}td_startover, local_businessintelligence{{/str}}</span></button>
+                        </div>
+                    </div>
+                    <div data-pane="4" hidden>
+                        <div class="lbi-tx-alert is-info lbi-tx-summaryalert">{{{icons.check}}}<span data-region="importsummary"></span></div>
+                        <div class="lbi-tx-tablewrap">
+                            <table class="lbi-tx-table">
+                                <thead><tr><th>{{#str}}td_col_question, local_businessintelligence{{/str}}</th><th>{{#str}}td_col_type, local_businessintelligence{{/str}}</th><th>{{#str}}td_col_options, local_businessintelligence{{/str}}</th></tr></thead>
+                                <tbody data-region="qsummary"></tbody>
+                            </table>
+                        </div>
+                        <p class="lbi-tx-muted is-small">{{#str}}td_fb_savednote, local_businessintelligence{{/str}}</p>
+                        <div class="lbi-tx-rowbtns"><button type="button" class="lbi-tx-btn is-primary" data-action="finish">{{{icons.check}}}<span>{{#str}}td_done, local_businessintelligence{{/str}}</span></button></div>
+                    </div>
                 </div>
-            </form>
-            {{/form}}
+            </div>
+        </div>
+        {{/issessions}}
 
-            <form class="lbi-card lbi-td-upload" method="post" action="{{action}}" enctype="multipart/form-data" data-region="tdupload">
-                <input type="hidden" name="sesskey" value="{{sesskey}}">
-                <input type="hidden" name="action" value="upload">
-                <div class="lbi-td-formhead">
-                    <h3 class="lbi-td-formtitle">{{#str}}td_bulkupload, local_businessintelligence{{/str}}</h3>
-                </div>
-                <p class="lbi-td-uploadhelp">{{csvhelp}}</p>
-                <label class="lbi-td-drop" data-region="drop">
-                    <span class="lbi-td-dropicon">{{{iconsheet}}}</span>
-                    <span class="lbi-td-droptitle" data-region="dropname">{{#str}}td_dropfile, local_businessintelligence{{/str}}</span>
-                    <span class="lbi-td-dropsub">{{#str}}td_dropsub, local_businessintelligence{{/str}}</span>
-                    <input type="file" name="csvfile" accept=".csv,text/csv" required class="lbi-td-file" data-region="file">
-                </label>
-                <p class="lbi-td-msg" data-region="filemsg"></p>
-                <div class="lbi-td-cols">
-                    <p class="lbi-td-colstitle">{{#str}}td_columns, local_businessintelligence{{/str}}</p>
-                    <div class="lbi-td-chips">
-                        {{#columns}}<code class="lbi-td-col{{#required}} is-required{{/required}}">{{name}}{{#required}} *{{/required}}</code>{{/columns}}
-                    </div>
-                </div>
-                <div class="lbi-td-actions">
-                    <a class="lbi-btn lbi-btn-outline" href="{{samplefile}}">{{{icondownload}}}<span>{{#str}}td_sample, local_businessintelligence{{/str}}</span></a>
-                    <button type="submit" class="lbi-btn lbi-btn-primary">{{{iconupload}}}<span>{{#str}}td_upload, local_businessintelligence{{/str}}</span></button>
-                </div>
-            </form>
+        {{! ============================== Training Reports ============================== }}
+        {{#isreports}}
+        <div class="lbi-tx-head">
+            <div>
+                <h2 class="lbi-tx-h1">{{#str}}td_reports_title, local_businessintelligence{{/str}}</h2>
+                <p class="lbi-tx-sub">{{#str}}td_reports_desc, local_businessintelligence{{/str}}</p>
+            </div>
+        </div>
+        {{#filters}}
+        <form class="lbi-tx-card lbi-tx-filters" method="get" action="{{actionurl}}" data-region="filters">
+            <input type="hidden" name="tab" value="reports">
+            <input type="hidden" name="ftrainer" value="{{trainer}}" data-region="trainerkey">
+            {{#view}}<input type="hidden" name="view" value="{{view}}">{{/view}}
+            <div class="lbi-tx-listhead">
+                <div><h3 class="lbi-tx-h2">{{#str}}td_filters, local_businessintelligence{{/str}}</h3><p class="lbi-tx-sub is-small">{{#str}}td_filters_desc, local_businessintelligence{{/str}}</p></div>
+                <a class="lbi-tx-btn is-outline" href="{{clearurl}}">{{#str}}td_clearfilters, local_businessintelligence{{/str}}</a>
+            </div>
+            <div class="lbi-tx-grid is-3">
+                <div class="lbi-tx-field"><label for="lbi-tx-ftype">{{#str}}td_f_trainertype, local_businessintelligence{{/str}}</label>
+                    <select class="lbi-tx-input" id="lbi-tx-ftype" name="ftype" data-region="trainertype" data-autosubmit="1">{{#types}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/types}}</select></div>
+                <div class="lbi-tx-field"><label for="lbi-tx-picker">{{#str}}td_f_trainername, local_businessintelligence{{/str}}</label>
+                    <div class="lbi-tx-picker" data-region="picker" data-target="trainerkey" data-autosubmit="1" data-alltypes="1">
+                        <div class="lbi-tx-chip" data-region="chip" hidden><span data-region="chiptext"></span><button type="button" class="lbi-tx-change" data-action="pickerchange">{{#str}}td_change, local_businessintelligence{{/str}}</button></div>
+                        <input class="lbi-tx-input" id="lbi-tx-picker" type="text" data-region="pickerinput" autocomplete="off" placeholder="{{#str}}td_alltrainers_ph, local_businessintelligence{{/str}}">
+                        <ul class="lbi-tx-options" data-region="options" role="listbox" hidden></ul>
+                    </div></div>
+                <div class="lbi-tx-field"><label for="lbi-tx-ftraining">{{#str}}td_f_training_name, local_businessintelligence{{/str}}</label>
+                    <select class="lbi-tx-input" id="lbi-tx-ftraining" name="ftraining" data-autosubmit="1">{{#trainings}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/trainings}}</select></div>
+                <div class="lbi-tx-field"><label for="lbi-tx-fdur">{{#str}}td_f_duration, local_businessintelligence{{/str}}</label>
+                    <select class="lbi-tx-input" id="lbi-tx-fdur" name="fduration" data-autosubmit="1">{{#durations}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/durations}}</select></div>
+                <div class="lbi-tx-field"><label for="lbi-tx-ffrom">{{#str}}td_fromdate, local_businessintelligence{{/str}}</label>
+                    <input class="lbi-tx-input" id="lbi-tx-ffrom" type="date" name="ffrom" value="{{from}}" data-autosubmit="1"></div>
+                <div class="lbi-tx-field"><label for="lbi-tx-fto">{{#str}}td_todate, local_businessintelligence{{/str}}</label>
+                    <input class="lbi-tx-input" id="lbi-tx-fto" type="date" name="fto" value="{{to}}" data-autosubmit="1"></div>
+            </div>
+        </form>
+        {{/filters}}
+        <div class="lbi-tx-stats is-5">
+            {{#stats}}<div class="lbi-tx-stat"><span class="lbi-tx-staticon">{{{icon}}}</span><div><div class="lbi-tx-statvalue">{{value}}</div><div class="lbi-tx-statlabel">{{label}}</div></div></div>{{/stats}}
+        </div>
+        <div class="lbi-tx-card lbi-tx-listcard" data-region="list">
+            <div class="lbi-tx-listhead">
+                <div><h3 class="lbi-tx-h2">{{#str}}td_alltrainers_report, local_businessintelligence{{/str}}</h3><p class="lbi-tx-sub is-small">{{reportsub}}</p></div>
+                <label class="lbi-tx-search">{{{icons.search}}}<input type="search" data-region="search" placeholder="{{#str}}td_searchtrainer, local_businessintelligence{{/str}}"></label>
+            </div>
+            <div class="lbi-tx-tablewrap">
+                <table class="lbi-tx-table" data-region="table">
+                    <thead><tr><th>{{#str}}td_f_trainername, local_businessintelligence{{/str}}</th><th>{{#str}}td_f_trainertype, local_businessintelligence{{/str}}</th>
+                        <th class="is-num">{{#str}}td_rstat_sessions, local_businessintelligence{{/str}}</th><th class="is-num">{{#str}}td_traininghours, local_businessintelligence{{/str}}</th>
+                        <th class="is-num">{{#str}}td_rstat_participants, local_businessintelligence{{/str}}</th><th class="is-num">{{#str}}td_avgrating, local_businessintelligence{{/str}}</th>
+                        <th class="is-right">{{#str}}td_col_report, local_businessintelligence{{/str}}</th></tr></thead>
+                    <tbody>
+                        {{#reporttrainers}}
+                        <tr data-search="{{search}}" {{#selected}}class="is-selected"{{/selected}}>
+                            <td class="is-strong">{{name}}</td><td><span class="lbi-tx-badge is-{{typekey}}">{{typelabel}}</span></td>
+                            <td class="is-num">{{sessions}}</td><td class="is-num">{{hours}}</td><td class="is-num">{{participants}}</td>
+                            <td class="is-num is-strong">{{rating}}</td>
+                            <td class="is-right">{{#selected}}<span class="lbi-tx-muted">{{#str}}td_selected, local_businessintelligence{{/str}}</span>{{/selected}}{{^selected}}<a class="lbi-tx-link" href="{{url}}">{{#str}}td_viewreport, local_businessintelligence{{/str}}</a>{{/selected}}</td>
+                        </tr>
+                        {{/reporttrainers}}
+                    </tbody>
+                </table>
+                <div class="lbi-tx-empty" data-region="empty" {{#hasreporttrainers}}hidden{{/hasreporttrainers}}>{{#str}}td_nosessionsmatch, local_businessintelligence{{/str}}</div>
+            </div>
+            <div class="lbi-tx-pager" data-region="pager"></div>
         </div>
 
-        {{#istrainers}}
-        <div class="lbi-card lbi-td-list">
-            <div class="lbi-td-formhead"><h3 class="lbi-td-formtitle">{{#str}}td_trainerlist, local_businessintelligence{{/str}}</h3></div>
-            {{#hastrainers}}
-            <div class="lbi-modal-tablewrap">
-                <table class="lbi-modal-table">
-                    <thead><tr>
-                        <th>{{#str}}td_f_fullname, local_businessintelligence{{/str}}</th>
-                        <th>{{#str}}td_f_organisation, local_businessintelligence{{/str}}</th>
-                        <th>{{#str}}td_f_designation, local_businessintelligence{{/str}}</th>
-                        <th>{{#str}}td_f_expertise, local_businessintelligence{{/str}}</th>
-                        <th>{{#str}}an_trainer_sessions, local_businessintelligence{{/str}}</th>
-                        <th class="is-action">{{#str}}lp_col_action, local_businessintelligence{{/str}}</th>
-                    </tr></thead>
+        {{#report}}
+        <div class="lbi-tx-card lbi-tx-listcard" id="lbi-tx-trainerreport" data-region="list">
+            <div class="lbi-tx-listhead">
+                <div><h3 class="lbi-tx-h2">{{#str}}td_trainerreport, local_businessintelligence, {{name}}{{/str}}</h3><p class="lbi-tx-sub is-small">{{#str}}td_trainerreport_desc, local_businessintelligence{{/str}}</p></div>
+                <a class="lbi-tx-btn is-outline" href="{{backurl}}">{{#str}}td_backtoall, local_businessintelligence{{/str}}</a>
+            </div>
+            <p class="lbi-tx-email">{{email}} <span class="lbi-tx-badge is-{{typekey}} is-xs">{{typelabel}}</span></p>
+            <div class="lbi-tx-stats is-4">
+                {{#stats}}<div class="lbi-tx-stat"><span class="lbi-tx-staticon">{{{icon}}}</span><div><div class="lbi-tx-statvalue">{{value}}</div><div class="lbi-tx-statlabel">{{label}}</div></div></div>{{/stats}}
+            </div>
+            <div class="lbi-tx-tablewrap">
+                <table class="lbi-tx-table" data-region="table">
+                    <thead><tr><th>{{#str}}td_f_training_name, local_businessintelligence{{/str}}</th><th>{{#str}}date{{/str}}</th><th>{{#str}}td_f_mode, local_businessintelligence{{/str}}</th>
+                        <th>{{#str}}td_col_start, local_businessintelligence{{/str}}</th><th>{{#str}}td_col_end, local_businessintelligence{{/str}}</th><th>{{#str}}td_col_duration, local_businessintelligence{{/str}}</th>
+                        <th class="is-num">{{#str}}td_rstat_participants, local_businessintelligence{{/str}}</th><th class="is-num">{{#str}}td_avgrating, local_businessintelligence{{/str}}</th>
+                        <th class="is-right">{{#str}}td_col_details, local_businessintelligence{{/str}}</th></tr></thead>
                     <tbody>
-                    {{#trainers}}
-                    <tr>
-                        <td><span class="lbi-td-person"><span class="lbi-avatar lbi-avatar-sm">{{initials}}</span><span><b>{{name}}</b><br><small>{{email}}</small></span></span></td>
-                        <td>{{organisation}}</td><td>{{designation}}</td><td>{{expertise}}</td><td>{{sessions}}</td>
-                        <td class="is-action">
-                            <a class="lbi-btn lbi-btn-outline lbi-btn-sm" href="{{editurl}}">{{#str}}edit{{/str}}</a>
-                            <form method="post" action="{{action}}" class="lbi-td-inline" data-confirm="{{#str}}td_confirmdeltrainer, local_businessintelligence{{/str}}">
-                                <input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="deltrainer"><input type="hidden" name="id" value="{{id}}">
-                                <button type="submit" class="lbi-btn lbi-btn-danger lbi-btn-sm">{{#str}}delete{{/str}}</button>
-                            </form>
-                        </td>
-                    </tr>
-                    {{/trainers}}
+                        {{#rows}}
+                        <tr data-search="">
+                            <td>{{training}}</td><td>{{date}}</td><td>{{mode}}</td><td>{{start}}</td><td>{{end}}</td><td>{{dur}}</td>
+                            <td class="is-num">{{participants}}</td><td class="is-num is-strong">{{rating}}</td>
+                            <td class="is-right"><button type="button" class="lbi-tx-link" data-action="detail" data-id="{{id}}">{{#str}}td_viewdetails, local_businessintelligence{{/str}}</button></td>
+                        </tr>
+                        {{/rows}}
                     </tbody>
                 </table>
             </div>
-            {{/hastrainers}}
-            {{^hastrainers}}<p class="lbi-td-empty">{{#str}}td_notrainersyet, local_businessintelligence{{/str}}</p>{{/hastrainers}}
+            <div class="lbi-tx-pager" data-region="pager"></div>
         </div>
-        {{/istrainers}}
+        {{/report}}
 
-        {{#isfeedback}}
-        <div class="lbi-card lbi-td-list">
-            <div class="lbi-td-formhead"><h3 class="lbi-td-formtitle">{{#str}}td_feedbacklist, local_businessintelligence{{/str}}</h3></div>
-            {{#hasfeedbacks}}
-            <div class="lbi-modal-tablewrap">
-                <table class="lbi-modal-table">
-                    <thead><tr>
-                        <th>{{#str}}td_f_training_name, local_businessintelligence{{/str}}</th>
-                        <th>{{#str}}td_f_trainer, local_businessintelligence{{/str}}</th>
-                        <th>{{#str}}td_f_mode, local_businessintelligence{{/str}}</th>
-                        <th>{{#str}}td_f_training_date, local_businessintelligence{{/str}}</th>
-                        <th>{{#str}}an_trainer_col_hours, local_businessintelligence{{/str}}</th>
-                        <th>{{#str}}td_f_attendees, local_businessintelligence{{/str}}</th>
-                        <th>{{#str}}td_f_rating, local_businessintelligence{{/str}}</th>
-                        <th class="is-action">{{#str}}lp_col_action, local_businessintelligence{{/str}}</th>
-                    </tr></thead>
-                    <tbody>
-                    {{#feedbacks}}
-                    <tr>
-                        <td><b>{{training}}</b></td><td>{{trainer}} <span class="lbi-badge-status is-{{typekey}}">{{type}}</span></td>
-                        <td>{{mode}}</td><td>{{date}}</td><td>{{duration}}</td><td>{{attendees}}</td><td>{{rating}}</td>
-                        <td class="is-action">
-                            <form method="post" action="{{action}}" class="lbi-td-inline" data-confirm="{{#str}}td_confirmdelfeedback, local_businessintelligence{{/str}}">
-                                <input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="delfeedback"><input type="hidden" name="id" value="{{id}}">
-                                <button type="submit" class="lbi-btn lbi-btn-danger lbi-btn-sm">{{#str}}delete{{/str}}</button>
-                            </form>
-                        </td>
-                    </tr>
-                    {{/feedbacks}}
-                    </tbody>
-                </table>
+        <div class="lbi-tx-card">
+            <h3 class="lbi-tx-h2">{{#str}}td_comparison, local_businessintelligence{{/str}}</h3>
+            <p class="lbi-tx-sub is-small">{{#str}}td_comparison_desc, local_businessintelligence{{/str}}</p>
+            <div class="lbi-tx-compare">
+                {{#comparison}}
+                <div class="lbi-tx-cmp">
+                    <div class="lbi-tx-cmphead">{{{icon}}}<span>{{label}}</span></div>
+                    <div class="lbi-tx-rings">
+                        {{#rings}}
+                        <div class="lbi-tx-ring is-{{tone}}">
+                            <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="lbi-tx-ringtrack" cx="50" cy="50" r="42"></circle><circle class="lbi-tx-ringvalue" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="{{pct}} 100"></circle></svg>
+                            <span class="lbi-tx-ringtext">{{value}}</span>
+                            <span class="lbi-tx-ringlabel">{{label}}</span>
+                        </div>
+                        {{/rings}}
+                    </div>
+                    {{#note}}<div class="lbi-tx-cmpnote">{{note}}</div>{{/note}}
+                </div>
+                {{/comparison}}
             </div>
-            {{/hasfeedbacks}}
-            {{^hasfeedbacks}}<p class="lbi-td-empty">{{#str}}td_nofeedbackyet, local_businessintelligence{{/str}}</p>{{/hasfeedbacks}}
         </div>
-        {{/isfeedback}}
 
+        <div class="lbi-tx-modal" data-region="detailmodal" hidden>
+            <div class="lbi-tx-dialog is-lg" role="dialog" aria-modal="true" aria-labelledby="lbi-tx-dtitle">
+                <div class="lbi-tx-mhead"><h3 id="lbi-tx-dtitle" data-region="dtitle"></h3>
+                    <button type="button" class="lbi-tx-close" data-action="close" aria-label="{{#str}}closebuttontitle{{/str}}">{{{icons.x}}}</button></div>
+                <div class="lbi-tx-mbody" data-region="dbody"></div>
+                <div hidden data-region="dicons"><span data-icon="mode">{{{icons.monitor}}}</span><span data-icon="time">{{{icons.clock}}}</span><span data-icon="duration">{{{icons.hourglass}}}</span><span data-icon="participants">{{{icons.users}}}</span><span data-icon="summary">{{{icons.message}}}</span><span data-icon="individual">{{{icons.listchecks}}}</span><span data-icon="empty">{{{icons.alert}}}</span></div>
+            </div>
+        </div>
+        {{/isreports}}
+
+        {{! ============================== Business KPIs ============================== }}
         {{#iskpi}}
-        <div class="lbi-card lbi-td-list">
-            <div class="lbi-td-formhead"><h3 class="lbi-td-formtitle">{{#str}}td_kpilist, local_businessintelligence{{/str}}</h3></div>
-            {{#haskpis}}
-            <div class="lbi-modal-tablewrap">
-                <table class="lbi-modal-table">
-                    <thead><tr>
-                        <th>{{#str}}an_outcome_kpi, local_businessintelligence{{/str}}</th><th>{{#str}}an_outcome_unit, local_businessintelligence{{/str}}</th>
-                        <th>{{#str}}td_direction, local_businessintelligence{{/str}}</th><th>{{#str}}an_outcome_source, local_businessintelligence{{/str}}</th>
-                        <th>{{#str}}td_records, local_businessintelligence{{/str}}</th><th>{{#str}}td_employees, local_businessintelligence{{/str}}</th>
-                        <th>{{#str}}td_periods, local_businessintelligence{{/str}}</th><th class="is-action">{{#str}}lp_col_action, local_businessintelligence{{/str}}</th>
-                    </tr></thead>
+        <div class="lbi-tx-head">
+            <div>
+                <h2 class="lbi-tx-h1">{{#str}}td_tab_kpi, local_businessintelligence{{/str}}</h2>
+                <p class="lbi-tx-sub">{{#str}}td_csvhelp_kpi, local_businessintelligence{{/str}}</p>
+            </div>
+            <div class="lbi-tx-headactions">
+                <a class="lbi-tx-btn is-outline" href="{{outcomeurl}}">{{{icons.back}}}<span>{{#str}}td_backoutcome, local_businessintelligence{{/str}}</span></a>
+                <a class="lbi-tx-btn is-outline" href="{{actionurl}}&amp;sample=kpi">{{{icons.download}}}<span>{{#str}}td_downloadtemplate, local_businessintelligence{{/str}}</span></a>
+                <button type="button" class="lbi-tx-btn is-primary" data-action="openupload">{{{icons.upload}}}<span>{{#str}}td_bulkupload, local_businessintelligence{{/str}}</span></button>
+            </div>
+        </div>
+        <div class="lbi-tx-card lbi-tx-listcard" data-region="list">
+            <div class="lbi-tx-listhead">
+                <div><h3 class="lbi-tx-h2">{{#str}}td_kpilist, local_businessintelligence{{/str}}</h3>
+                    <p class="lbi-tx-sub is-small">{{#kpicolumns}}<code class="lbi-tx-code{{#required}} is-required{{/required}}">{{name}}{{#required}}*{{/required}}</code> {{/kpicolumns}}</p></div>
+                <label class="lbi-tx-search">{{{icons.search}}}<input type="search" data-region="search" placeholder="{{#str}}search{{/str}}"></label>
+            </div>
+            <div class="lbi-tx-tablewrap">
+                <table class="lbi-tx-table" data-region="table">
+                    <thead><tr><th>{{#str}}an_outcome_kpi, local_businessintelligence{{/str}}</th><th class="is-num">{{#str}}td_records, local_businessintelligence{{/str}}</th>
+                        <th class="is-num">{{#str}}td_employees, local_businessintelligence{{/str}}</th><th>{{#str}}td_periods, local_businessintelligence{{/str}}</th>
+                        <th>{{#str}}an_outcome_unit, local_businessintelligence{{/str}}</th><th>{{#str}}td_direction, local_businessintelligence{{/str}}</th>
+                        <th>{{#str}}an_outcome_source, local_businessintelligence{{/str}}</th><th class="is-right">{{#str}}td_col_actions, local_businessintelligence{{/str}}</th></tr></thead>
                     <tbody>
-                    {{#kpis}}
-                    <tr>
-                        <td><b>{{kpi}}</b></td><td>{{unit}}</td><td>{{direction}}</td><td>{{source}}</td><td>{{rows}}</td><td>{{users}}</td><td>{{range}}</td>
-                        <td class="is-action">
-                            <form method="post" action="{{action}}" class="lbi-td-inline" data-confirm="{{#str}}td_confirmdelkpi, local_businessintelligence{{/str}}">
-                                <input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="delkpi"><input type="hidden" name="kpi" value="{{raw}}">
-                                <button type="submit" class="lbi-btn lbi-btn-danger lbi-btn-sm">{{#str}}delete{{/str}}</button>
-                            </form>
-                        </td>
-                    </tr>
-                    {{/kpis}}
+                        {{#kpis}}
+                        <tr data-search="{{search}}"><td class="is-strong">{{kpi}}</td><td class="is-num">{{rows}}</td><td class="is-num">{{users}}</td><td>{{range}}</td><td>{{unit}}</td><td>{{direction}}</td><td>{{source}}</td>
+                            <td class="is-right"><button type="button" class="lbi-tx-iconbtn is-danger" data-action="confirm" data-form="delkpi" data-kpi="{{raw}}" data-title="{{#str}}td_delkpi_title, local_businessintelligence{{/str}}" data-message="{{#str}}td_confirmdelkpi, local_businessintelligence{{/str}}" aria-label="{{#str}}delete{{/str}}">{{{icons.trash}}}</button></td></tr>
+                        {{/kpis}}
                     </tbody>
                 </table>
+                <div class="lbi-tx-empty" data-region="empty" {{#haskpis}}hidden{{/haskpis}}>{{#str}}td_nokpiyet, local_businessintelligence{{/str}}</div>
             </div>
-            {{/haskpis}}
-            {{^haskpis}}<p class="lbi-td-empty">{{#str}}td_nokpiyet, local_businessintelligence{{/str}}</p>{{/haskpis}}
+            <div class="lbi-tx-pager" data-region="pager"></div>
         </div>
+        <form method="post" action="{{actionurl}}" data-region="form-delkpi" hidden>
+            <input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="delkpi"><input type="hidden" name="kpi" value="">
+        </form>
         {{/iskpi}}
+
+        {{! Shared: CSV upload, confirmation and success popups. }}
+        <div class="lbi-tx-modal" data-region="uploadmodal" hidden>
+            <form class="lbi-tx-dialog is-sm" method="post" action="{{actionurl}}" enctype="multipart/form-data" data-region="uploadform" role="dialog" aria-modal="true" aria-labelledby="lbi-tx-uptitle">
+                <div class="lbi-tx-mhead"><h3 id="lbi-tx-uptitle">{{#str}}td_bulkupload, local_businessintelligence{{/str}}</h3>
+                    <button type="button" class="lbi-tx-close" data-action="close" aria-label="{{#str}}closebuttontitle{{/str}}">{{{icons.x}}}</button></div>
+                <div class="lbi-tx-mbody">
+                    <input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="action" value="upload">
+                    <p class="lbi-tx-muted">{{#isdirectory}}{{#str}}td_csvhelp_directory, local_businessintelligence{{/str}}{{/isdirectory}}{{#issessions}}{{#str}}td_csvhelp_sessions, local_businessintelligence{{/str}}{{/issessions}}{{#iskpi}}{{#str}}td_csvhelp_kpi, local_businessintelligence{{/str}}{{/iskpi}}</p>
+                    <label class="lbi-tx-drop" data-region="drop">
+                        <span class="lbi-tx-dropicon">{{{icons.spreadsheet}}}</span>
+                        <span class="lbi-tx-droptitle" data-region="dropname">{{#str}}td_dropfile, local_businessintelligence{{/str}}</span>
+                        <span class="lbi-tx-muted is-small">{{#str}}td_dropsub, local_businessintelligence{{/str}}</span>
+                        <input class="lbi-tx-file" type="file" name="csvfile" accept=".csv,text/csv" data-region="file">
+                    </label>
+                    <div class="lbi-tx-msg is-error" data-region="filemsg"></div>
+                    <div class="lbi-tx-mactions">
+                        <button type="button" class="lbi-tx-btn is-outline" data-action="close">{{#str}}cancel{{/str}}</button>
+                        <button type="submit" class="lbi-tx-btn is-primary">{{{icons.upload}}}<span>{{#str}}td_upload, local_businessintelligence{{/str}}</span></button>
+                    </div>
+                </div>
+            </form>
+        </div>
+        <div class="lbi-tx-modal" data-region="confirmmodal" hidden>
+            <div class="lbi-tx-dialog is-xs" role="alertdialog" aria-modal="true" aria-labelledby="lbi-tx-ctitle">
+                <div class="lbi-tx-mbody is-center">
+                    <span class="lbi-tx-bigicon is-danger">{{{icons.trash}}}</span>
+                    <h3 class="lbi-tx-h2" id="lbi-tx-ctitle" data-region="ctitle"></h3>
+                    <p class="lbi-tx-muted" data-region="cmessage"></p>
+                    <div class="lbi-tx-mactions is-center">
+                        <button type="button" class="lbi-tx-btn is-outline" data-action="close">{{#str}}cancel{{/str}}</button>
+                        <button type="button" class="lbi-tx-btn is-danger" data-action="confirmyes">{{#str}}delete{{/str}}</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="lbi-tx-modal" data-region="successmodal" hidden>
+            <div class="lbi-tx-dialog is-xs" role="alertdialog" aria-modal="true" aria-labelledby="lbi-tx-stitle">
+                <div class="lbi-tx-mbody is-center">
+                    <span class="lbi-tx-bigicon is-success">{{{icons.check}}}</span>
+                    <h3 class="lbi-tx-h2" id="lbi-tx-stitle">{{#str}}td_success, local_businessintelligence{{/str}}</h3>
+                    <p class="lbi-tx-muted" data-region="smessage"></p>
+                    <div class="lbi-tx-mactions is-center"><button type="button" class="lbi-tx-btn is-primary" data-action="close">{{#str}}ok{{/str}}</button></div>
+                </div>
+            </div>
+        </div>
     </div>
 </div>

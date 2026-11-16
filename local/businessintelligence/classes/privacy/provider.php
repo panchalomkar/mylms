@@ -27,8 +27,8 @@ use core_privacy\local\request\writer;
 /**
  * Privacy provider.
  *
- * The plugin stores uploaded business KPI values of employees and training feedback that names internal trainers
- * (both in the system context). External trainers are not Moodle users.
+ * The plugin stores uploaded business KPI values of employees, training sessions of internal trainers and learner
+ * feedback (all in the system context). External trainers are not Moodle users.
  *
  * @package    local_businessintelligence
  * @copyright  2026 AkosMD Tech
@@ -54,18 +54,25 @@ class provider implements
             'value' => 'privacy:metadata:kpi:value',
             'timecreated' => 'privacy:metadata:timecreated',
         ], 'privacy:metadata:kpi');
-        $collection->add_database_table('local_bi_feedback', [
-            'traineruserid' => 'privacy:metadata:feedback:traineruserid',
-            'trainingname' => 'privacy:metadata:feedback:trainingname',
-            'rating' => 'privacy:metadata:feedback:rating',
-            'feedback' => 'privacy:metadata:feedback:feedback',
+        $collection->add_database_table('local_bi_session', [
+            'traineruserid' => 'privacy:metadata:session:traineruserid',
+            'trainingname' => 'privacy:metadata:session:trainingname',
+            'timestart' => 'privacy:metadata:session:timestart',
             'usermodified' => 'privacy:metadata:usermodified',
+        ], 'privacy:metadata:session');
+        $collection->add_database_table('local_bi_fb_response', [
+            'userid' => 'privacy:metadata:response:userid',
+            'learnerid' => 'privacy:metadata:response:learnerid',
+            'firstname' => 'privacy:metadata:response:firstname',
+            'lastname' => 'privacy:metadata:response:lastname',
+            'email' => 'privacy:metadata:response:email',
+            'answers' => 'privacy:metadata:response:answers',
+            'comments' => 'privacy:metadata:response:comments',
             'timecreated' => 'privacy:metadata:timecreated',
-        ], 'privacy:metadata:feedback');
+        ], 'privacy:metadata:response');
         $collection->add_database_table('local_bi_ext_trainer', [
             'fullname' => 'privacy:metadata:ext:fullname',
             'email' => 'privacy:metadata:ext:email',
-            'phone' => 'privacy:metadata:ext:phone',
             'usermodified' => 'privacy:metadata:usermodified',
         ], 'privacy:metadata:ext');
         return $collection;
@@ -81,7 +88,8 @@ class provider implements
         global $DB;
         $list = new contextlist();
         if ($DB->record_exists('local_bi_kpi_value', ['userid' => $userid])
-                || $DB->record_exists('local_bi_feedback', ['traineruserid' => $userid])) {
+                || $DB->record_exists('local_bi_session', ['traineruserid' => $userid])
+                || $DB->record_exists('local_bi_fb_response', ['userid' => $userid])) {
             $list->add_system_context();
         }
         return $list;
@@ -97,7 +105,8 @@ class provider implements
             return;
         }
         $userlist->add_from_sql('userid', 'SELECT userid FROM {local_bi_kpi_value} WHERE userid > 0', []);
-        $userlist->add_from_sql('traineruserid', 'SELECT traineruserid FROM {local_bi_feedback} WHERE traineruserid > 0', []);
+        $userlist->add_from_sql('traineruserid', 'SELECT traineruserid FROM {local_bi_session} WHERE traineruserid > 0', []);
+        $userlist->add_from_sql('userid', 'SELECT userid FROM {local_bi_fb_response} WHERE userid > 0', []);
     }
 
     /**
@@ -118,17 +127,24 @@ class provider implements
                     'source' => $r->source, 'timecreated' => transform::datetime($r->timecreated)];
             }
             $feedback = [];
-            foreach ($DB->get_records('local_bi_feedback', ['traineruserid' => $userid], 'trainingdate') as $r) {
+            foreach ($DB->get_records('local_bi_session', ['traineruserid' => $userid], 'timestart') as $r) {
                 $feedback[] = ['trainingname' => $r->trainingname, 'mode' => $r->mode,
-                    'trainingdate' => transform::datetime($r->trainingdate), 'attendees' => $r->attendees,
-                    'rating' => $r->rating, 'feedback' => $r->feedback];
+                    'timestart' => transform::datetime($r->timestart), 'attendees' => $r->attendees];
+            }
+            $responses = [];
+            foreach ($DB->get_records('local_bi_fb_response', ['userid' => $userid], 'timecreated') as $r) {
+                $responses[] = ['sessionid' => $r->sessionid, 'learnerid' => $r->learnerid, 'answers' => $r->answers,
+                    'comments' => $r->comments, 'timecreated' => transform::datetime($r->timecreated)];
             }
             $sub = [get_string('pluginname', 'local_businessintelligence')];
             if ($kpis) {
                 writer::with_context($context)->export_data($sub, (object)['kpivalues' => $kpis]);
             }
             if ($feedback) {
-                writer::with_context($context)->export_related_data($sub, 'trainingfeedback', (object)['feedback' => $feedback]);
+                writer::with_context($context)->export_related_data($sub, 'sessionsdelivered', (object)['sessions' => $feedback]);
+            }
+            if ($responses) {
+                writer::with_context($context)->export_related_data($sub, 'trainingfeedback', (object)['responses' => $responses]);
             }
         }
     }
@@ -142,7 +158,8 @@ class provider implements
         global $DB;
         if ($context instanceof \context_system) {
             $DB->delete_records_select('local_bi_kpi_value', 'userid > 0');
-            $DB->set_field_select('local_bi_feedback', 'traineruserid', 0, 'traineruserid > 0');
+            $DB->set_field_select('local_bi_session', 'traineruserid', 0, 'traineruserid > 0');
+            $DB->delete_records_select('local_bi_fb_response', 'userid > 0');
         }
     }
 
@@ -157,7 +174,8 @@ class provider implements
         foreach ($contextlist->get_contexts() as $context) {
             if ($context instanceof \context_system) {
                 $DB->delete_records('local_bi_kpi_value', ['userid' => $userid]);
-                $DB->set_field('local_bi_feedback', 'traineruserid', 0, ['traineruserid' => $userid]);
+                $DB->set_field('local_bi_session', 'traineruserid', 0, ['traineruserid' => $userid]);
+                $DB->delete_records('local_bi_fb_response', ['userid' => $userid]);
             }
         }
     }
@@ -174,6 +192,7 @@ class provider implements
         }
         [$in, $params] = $DB->get_in_or_equal($userlist->get_userids(), SQL_PARAMS_NAMED);
         $DB->delete_records_select('local_bi_kpi_value', "userid $in", $params);
-        $DB->set_field_select('local_bi_feedback', 'traineruserid', 0, "traineruserid $in", $params);
+        $DB->set_field_select('local_bi_session', 'traineruserid', 0, "traineruserid $in", $params);
+        $DB->delete_records_select('local_bi_fb_response', "userid $in", $params);
     }
 }

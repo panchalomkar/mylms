@@ -51,8 +51,10 @@ if ($hassiteconfig) {
         foreach ($fields as $name => $default) {
             $settings->add(new admin_setting_configtext("$p/$name", get_string("set_$name", $p), '', $default, PARAM_ALPHANUMEXT));
         }
-        $settings->add(new admin_setting_configtext("$p/guestpattern", get_string('set_guestpattern', $p),
-            get_string('set_guestpattern_desc', $p), 'guest,external', PARAM_TEXT));
+        $settings->add(new admin_setting_configtext("$p/trainerfield", get_string('set_trainerfield', $p),
+            get_string('set_trainerfield_desc', $p), 'internal_trainer', PARAM_ALPHANUMEXT));
+        $settings->add(new admin_setting_configtext("$p/trainerrole", get_string('set_trainerrole', $p),
+            get_string('set_trainerrole_desc', $p), 'editingteacher,teacher', PARAM_TEXT));
 
         $settings->add(new admin_setting_heading("$p/sessionhdr", get_string('set_sessionhdr', $p), get_string('set_sessionhdr_desc', $p)));
         $settings->add(new admin_setting_configtext("$p/iltmodule", get_string('set_iltmodule', $p),

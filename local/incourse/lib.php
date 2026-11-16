@@ -311,7 +311,7 @@ function local_incourse_render_course_index($course) {
                 </div>
             </button>
 
-            <div id="section-' . $section->id . '" class="accordion-content hidden bg-blue-950 p-3 pl-3">
+            <div id="section-' . $section->id . '" class="accordion-content hidden bg-gray-800 p-3 pl-3">
         ';
 
         // === Activities List ===

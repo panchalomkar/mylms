@@ -19,12 +19,12 @@ namespace local_businessintelligence\local;
 /**
  * Trainer Performance Analytics: Department -> Trainer, with the sessions-delivered popup.
  *
- * Deliveries come from two places:
- *  - LMS sessions (ILT / Zoom / Google Meet) with their "Select instructor" trainers. A Moodle trainer is External when
- *    the trainer-type profile field matches the guest pattern setting, Internal otherwise.
- *  - Training feedback uploaded on the Trainer Data page (local_bi_feedback): internal or external trainer, mode,
- *    date, duration, attendees and rating.
- * Ratings: feedback ratings (and the ILT trainer feedback table when it exists), out of 5.
+ * Trainers come from the Trainer Directory: Internal = LMS users with the "internal_trainer" profile field (and the
+ * configured role), External = trainers added on the Trainer Directory tab.
+ * Deliveries:
+ *  - Recorded sessions (local_bi_session): entered, uploaded or fetched from ILT / Zoom / Google Meet.
+ *  - LMS sessions (ILT / Zoom / Google Meet) of internal trainers that have not been recorded yet.
+ * Ratings: average of the Rating (1-5) answers of learner feedback (and the ILT trainer feedback table when it exists).
  *
  * @package    local_businessintelligence
  * @copyright  2026 AkosMD Tech
@@ -71,49 +71,57 @@ class trainerpage extends analysis {
         $trainers = [];
         $deliveries = [];
 
-        // LMS sessions.
-        $sessions = sessions::fetch($from, $this->we, true);
-        $uids = [];
-        foreach ($sessions as $s) {
-            foreach ($s['trainers'] as $t) {
-                $uids[(int)$t] = (int)$t;
-            }
+        // Trainer directory: internal = "internal_trainer" profile field (+ role), external = directory records.
+        foreach (trainers::directory() as $k => $t) {
+            $trainers[$k] = ['name' => $t['name'], 'email' => $t['email'], 'external' => $t['type'] === 'external',
+                'dept' => '', 'designation' => '', 'indir' => true];
         }
-        // Feedback rows.
-        $fb = [];
-        if (source::has_table('local_bi_feedback')) {
-            $p = new params();
-            $fb = $DB->get_records_sql("SELECT * FROM {local_bi_feedback}
-                                         WHERE trainingdate >= " . $p->add($from) . " AND trainingdate <= " . $p->add(
-                                             max($this->we, time() + 365 * DAYSECS)), $p->values);
-            foreach ($fb as $r) {
-                if ((int)$r->traineruserid) {
-                    $uids[(int)$r->traineruserid] = (int)$r->traineruserid;
+        // Recorded sessions (entered, uploaded or fetched from the LMS) with their learner feedback.
+        $p = new params();
+        $rows = $DB->get_records_sql("SELECT * FROM {local_bi_session}
+                                       WHERE timestart >= " . $p->add($from) . " AND timestart <= " . $p->add(
+                                           max($this->we, time() + 365 * DAYSECS)), $p->values);
+        $counts = $rows ? trainers::response_counts(array_keys($rows)) : [];
+        $recorded = [];
+        foreach ($rows as $r) {
+            $key = trainers::sessionkey($r);
+            if ($r->sourceref !== '') {
+                $recorded[$r->sourceref] = true;
+            }
+            if (!isset($trainers[$key])) {
+                // Trainer left the directory (flag removed / record deleted): keep the history under the stored type.
+                $name = '';
+                if ($key[0] === 'u' && ($u = \core_user::get_user((int)$r->traineruserid))) {
+                    $name = fullname($u);
                 }
-            }
-        }
-        // Moodle trainers.
-        if ($uids) {
-            $users = $DB->get_records_list('user', 'id', array_values($uids), '',
-                'id, firstname, lastname, firstnamephonetic, lastnamephonetic, middlename, alternatename, email, deleted');
-            $guests = self::guest_trainers(array_values($uids));
-            $dept = profile::values_for('department', array_values($uids));
-            $desig = profile::values_for('designation', array_values($uids));
-            foreach ($users as $u) {
-                if ($u->deleted) {
+                if ($name === '') {
                     continue;
                 }
-                $trainers['u' . $u->id] = [
-                    'name' => fullname($u), 'email' => $u->email, 'external' => isset($guests[(int)$u->id]),
-                    'dept' => trim((string)($dept[$u->id] ?? '')), 'designation' => trim((string)($desig[$u->id] ?? '')),
-                ];
+                $trainers[$key] = ['name' => $name, 'email' => $u->email, 'external' => $r->trainertype === 'external',
+                    'dept' => '', 'designation' => ''];
             }
+            [, $rs, $rn] = $counts[(int)$r->id] ?? [0, 0.0, 0];
+            $rating = $rn ? $rs / $rn : ($r->legacyrating !== null ? (float)$r->legacyrating : null);
+            $deliveries[] = ['id' => 's-' . $r->id, 'trainers' => [$key], 'name' => self::txt($r->trainingname),
+                'start' => (int)$r->timestart, 'hours' => round((int)$r->duration / 60, 2), 'attended' => (int)$r->attendees,
+                'rating' => $rating, 'mode' => self::s('td_mode_' . (in_array($r->mode, trainers::MODES, true) ?
+                    $r->mode : 'inperson')), 'dept' => '', 'feedback' => '', 'sid' => (int)$r->id];
         }
-        foreach ($sessions as $s) {
+        // LMS sessions of internal trainers that have not been recorded yet.
+        $internal = trainers::internal();
+        foreach (sessions::fetch($from, $this->we, true) as $s) {
+            if (isset($recorded[clean_param($s['id'], PARAM_ALPHANUMEXT)])) {
+                continue;
+            }
             $keys = [];
             foreach ($s['trainers'] as $t) {
-                if (isset($trainers['u' . $t])) {
-                    $keys[] = 'u' . $t;
+                if (isset($internal[(int)$t])) {
+                    $keys[] = 'u' . (int)$t;
+                }
+            }
+            foreach ($s['exttrainers'] ?? [] as $x) {
+                if (isset($trainers['x' . (int)$x])) {
+                    $keys[] = 'x' . (int)$x;
                 }
             }
             if (!$keys) {
@@ -125,52 +133,55 @@ class trainerpage extends analysis {
                     $attended++;
                 }
             }
-            $deliveries[] = ['id' => $s['id'], 'trainers' => $keys, 'name' => $s['name'], 'start' => (int)$s['start'],
-                'hours' => round($s['secs'] / HOURSECS, 2), 'attended' => $attended, 'rating' => null,
-                'mode' => $s['type'] === 'f2f' ? self::s('td_mode_classroom') : self::s('td_mode_virtual'),
+            $deliveries[] = ['id' => $s['id'], 'trainers' => $keys, 'name' => (string)($s['name'] ?? ''),
+                'start' => (int)$s['start'], 'hours' => round($s['secs'] / HOURSECS, 2), 'attended' => $attended,
+                'rating' => null, 'mode' => self::s($s['type'] === 'f2f' ? 'td_mode_inperson' : 'td_mode_online'),
                 'dept' => '', 'feedback' => ''];
         }
-        // External trainers.
-        $ext = source::has_table('local_bi_ext_trainer') ?
-            $DB->get_records('local_bi_ext_trainer', null, 'fullname', '*') : [];
-        foreach ($ext as $x) {
-            $trainers['x' . $x->id] = ['name' => self::txt($x->fullname), 'email' => $x->email, 'external' => true,
-                'dept' => '', 'designation' => self::txt($x->designation),
-                'organisation' => self::txt($x->organisation)];
-        }
-        foreach ($fb as $r) {
-            $key = (int)$r->traineruserid ? 'u' . $r->traineruserid : 'x' . $r->extrainerid;
-            if (!isset($trainers[$key])) {
-                continue;
-            }
-            if ($key[0] === 'u' && $r->trainertype === 'external') {
-                $trainers[$key]['external'] = true;
-            }
-            $deliveries[] = ['id' => 'fb-' . $r->id, 'trainers' => [$key], 'name' => self::txt($r->trainingname),
-                'start' => (int)$r->trainingdate, 'hours' => round((int)$r->duration / 60, 2), 'attended' => (int)$r->attendees,
-                'rating' => $r->rating === null ? null : (float)$r->rating,
-                'mode' => self::s('td_mode_' . (in_array($r->mode, ['classroom', 'virtual', 'hybrid', 'onthejob']) ?
-                    $r->mode : 'classroom')),
-                'dept' => trim((string)$r->department), 'feedback' => (string)$r->feedback];
-        }
-        // Department of external trainers: the department they delivered to most.
-        $votes = [];
-        foreach ($deliveries as $d) {
-            if ($d['dept'] === '') {
-                continue;
-            }
-            foreach ($d['trainers'] as $k) {
-                $votes[$k][$d['dept']] = ($votes[$k][$d['dept']] ?? 0) + 1;
+        // Departments: internal trainers from their profile; external trainers from the learners who gave feedback.
+        $uids = [];
+        foreach (array_keys($trainers) as $k) {
+            if ($k[0] === 'u') {
+                $uids[] = (int)substr($k, 1);
             }
         }
-        foreach ($trainers as $k => $t) {
-            if ($t['dept'] === '' && !empty($votes[$k])) {
-                arsort($votes[$k]);
-                $trainers[$k]['dept'] = (string)array_key_first($votes[$k]);
+        if ($uids) {
+            $dept = profile::values_for('department', $uids);
+            $desig = profile::values_for('designation', $uids);
+            foreach ($uids as $uid) {
+                $trainers['u' . $uid]['dept'] = trim((string)($dept[$uid] ?? ''));
+                $trainers['u' . $uid]['designation'] = trim((string)($desig[$uid] ?? ''));
+            }
+        }
+        $sids = [];
+        foreach ($rows as $r) {
+            if ($r->trainertype === 'external') {
+                $sids[(int)$r->id] = 'x' . (int)$r->extrainerid;
+            }
+        }
+        if ($sids) {
+            $votes = [];
+            [$in, $prm] = $DB->get_in_or_equal(array_keys($sids), SQL_PARAMS_NAMED);
+            $learners = $DB->get_records_select_menu('local_bi_fb_response', "sessionid {$in} AND userid > 0", $prm, '',
+                'id, userid');
+            $ldept = $learners ? profile::values_for('department', array_values(array_unique($learners))) : [];
+            foreach ($DB->get_records_select('local_bi_fb_response', "sessionid {$in} AND userid > 0", $prm, '',
+                    'id, sessionid, userid') as $l) {
+                $d = trim((string)($ldept[$l->userid] ?? ''));
+                if ($d !== '') {
+                    $k = $sids[(int)$l->sessionid];
+                    $votes[$k][$d] = ($votes[$k][$d] ?? 0) + 1;
+                }
+            }
+            foreach ($votes as $k => $v) {
+                if (isset($trainers[$k]) && $trainers[$k]['dept'] === '') {
+                    arsort($v);
+                    $trainers[$k]['dept'] = (string)array_key_first($v);
+                }
             }
         }
         // ILT trainer feedback table ratings (per trainer, no session detail).
-        $extra = $this->ilt_ratings(array_values($uids));
+        $extra = $this->ilt_ratings($uids);
         // Population filters: department / designation narrow the trainers.
         foreach ($trainers as $k => $t) {
             $dk = $t['dept'] !== '' ? $t['dept'] : self::NONE;
@@ -264,8 +275,13 @@ class trainerpage extends analysis {
         $d = $this->data();
         $t = $this->totals($from, $to);
         $h = ['internal' => 0, 'external' => 0, 'sessions' => 0, 'hours' => 0.0, 'rsum' => 0.0, 'rn' => 0];
+        // Trainer counts = the Trainer Directory (narrowed by the department / designation filters).
+        foreach ($d['trainers'] as $tr) {
+            if (!empty($tr['indir'])) {
+                $tr['external'] ? $h['external']++ : $h['internal']++;
+            }
+        }
         foreach ($t as $k => $v) {
-            $d['trainers'][$k]['external'] ? $h['external']++ : $h['internal']++;
             $h['rsum'] += $v['rsum'];
             $h['rn'] += $v['rn'];
         }
@@ -282,6 +298,40 @@ class trainerpage extends analysis {
         }
         $h['rating'] = $h['rn'] ? round($h['rsum'] / $h['rn'], 1) : 0;
         return $h;
+    }
+
+    /**
+     * Sessions per period bucket by trainer type (dashboard card).
+     *
+     * @return array [internal int[], external int[]]
+     */
+    public function typeseries(): array {
+        $d = $this->data();
+        $in = [];
+        $ex = [];
+        foreach ($this->buckets as $b) {
+            $ci = 0;
+            $ce = 0;
+            foreach ($d['deliveries'] as $x) {
+                if ($x['start'] < $b['start'] || $x['start'] > min($b['end'], time())) {
+                    continue;
+                }
+                $keys = array_filter($x['trainers'], function($k) use ($d) {
+                    return isset($d['trainers'][$k]);
+                });
+                if (!$keys) {
+                    continue;
+                }
+                $isext = false;
+                foreach ($keys as $k) {
+                    $isext = $isext || $d['trainers'][$k]['external'];
+                }
+                $isext ? $ce++ : $ci++;
+            }
+            $in[] = $ci;
+            $ex[] = $ce;
+        }
+        return [$in, $ex];
     }
 
     /**

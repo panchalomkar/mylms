@@ -775,9 +775,17 @@ function(Ajax, Str, Charts, Filters) {
             who.appendChild(el('p', 'lbi-profile-meta', u.meta));
             left.appendChild(who);
             var right = el('div', 'lbi-profile-right');
-            right.appendChild(el('p', '', u.email));
+            var pl = function(ic, text) {
+                var p = el('p', 'lbi-profile-line');
+                var i = el('span', 'lbi-profile-ic');
+                i.innerHTML = icons[ic] || '';
+                p.appendChild(i);
+                p.appendChild(el('span', '', text));
+                return p;
+            };
+            right.appendChild(pl('st-mail', u.email));
             if (u.manager) {
-                right.appendChild(el('p', '', fmtstr(str.lp_reportingmanager, u.manager)));
+                right.appendChild(pl('st-manager', fmtstr(str.lp_reportingmanager, u.manager)));
             }
             prof.appendChild(left);
             prof.appendChild(right);

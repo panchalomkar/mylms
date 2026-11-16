@@ -244,6 +244,11 @@ class metrics {
                 $tp = new trainerpage($this->f);
                 $t = $tp->overview()['kpis'];
                 [$rin, $rex] = $tp->typeratings();
+                [$sin, $sex] = $tp->typeseries();
+                if (isset($reports['trainer']['charts']['bars']['series'][1])) {
+                    $reports['trainer']['charts']['bars']['series'][0]['values'] = $sin;
+                    $reports['trainer']['charts']['bars']['series'][1]['values'] = $sex;
+                }
                 if (isset($reports['trainer']['charts']['ratings'][1])) {
                     $reports['trainer']['charts']['ratings'][0]['value'] = $rin;
                     $reports['trainer']['charts']['ratings'][1]['value'] = $rex;
@@ -797,23 +802,20 @@ class metrics {
     }
 
     /**
-     * Guest (external) trainer ids among the given trainers, via the trainer-type profile field.
+     * External trainer ids among the given LMS trainers.
+     *
+     * Same rule as the Trainer Directory: an LMS user is an internal trainer when their internal trainer profile field
+     * is ticked or they hold the Non-editing teacher role; any other instructor (e.g. a guest LMS account) is external.
      *
      * @param int[] $trainerids
      * @return array userid => true
      */
     public static function guest_trainers(array $trainerids): array {
-        $patterns = array_filter(array_map(function($v) {
-            return \core_text::strtolower(trim($v));
-        }, explode(',', (string)source::config('guestpattern', 'guest,external'))));
+        $internal = trainers::internal();
         $guests = [];
-        foreach (profile::values_for('trainertype', $trainerids) as $uid => $value) {
-            $value = \core_text::strtolower($value);
-            foreach ($patterns as $pat) {
-                if ($pat !== '' && strpos($value, $pat) !== false) {
-                    $guests[$uid] = true;
-                    break;
-                }
+        foreach ($trainerids as $uid) {
+            if (!isset($internal[(int)$uid])) {
+                $guests[(int)$uid] = true;
             }
         }
         return $guests;
@@ -1264,7 +1266,7 @@ class metrics {
                                             JOIN {airoleplay} a ON a.id = s.airoleplay
                                            WHERE s.status = {$done} AND {$win} AND {$cond}
                                         GROUP BY a.id, a.name
-                                        ORDER BY COUNT(1) DESC", $p->values, 0, 7);
+                                        ORDER BY COUNT(1) DESC, a.id", $p->values, 0, 5);
             foreach ($rows as $row) {
                 $res['report']['charts']['bars']['categories'][] = format_string($row->name);
                 $res['report']['charts']['bars']['series'][0]['values'][] = round((float)$row->avgscore, 1);

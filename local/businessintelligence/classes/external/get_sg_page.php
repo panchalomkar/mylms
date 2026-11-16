@@ -38,7 +38,7 @@ class get_sg_page extends external_api {
      */
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
-            'mode'   => new external_value(PARAM_ALPHA, 'page|level|comps|weak|user', VALUE_DEFAULT, 'page'),
+            'mode'   => new external_value(PARAM_ALPHA, 'page|level|comps|weak|competent|user', VALUE_DEFAULT, 'page'),
             'level'  => new external_value(PARAM_ALPHA, 'org|department|designation', VALUE_DEFAULT, 'org'),
             'dept'   => new external_value(PARAM_TEXT, 'Department key', VALUE_DEFAULT, ''),
             'desig'  => new external_value(PARAM_TEXT, 'Designation key', VALUE_DEFAULT, ''),
@@ -90,6 +90,9 @@ class get_sg_page extends external_api {
                 break;
             case 'weak':
                 $out = ['weak' => $lp->weak($params['dept'], $params['desig'])];
+                break;
+            case 'competent':
+                $out = ['competent' => $lp->competent($params['dept'], $params['desig'])];
                 break;
             case 'user':
                 $out = ['user' => $lp->user($params['userid'])];

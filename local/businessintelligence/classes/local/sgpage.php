@@ -24,8 +24,11 @@ namespace local_businessintelligence\local;
  * when scores are recorded per sub-competency - shown as "Competency — Sub-competency", like the dashboard card.
  *
  * Per learner and competency the latest score of the selected period counts. Score % = score / maxscore.
- *  - Weak competency (group): average score % below the "Weak / red threshold" setting (same rule as the
- *    dashboard card). Severity High when more than half of the assessed learners are in the weak zone.
+ *  - Header KPI / top chart: weak competency = average score % below the "Weak / red threshold" setting (same rule as
+ *    the dashboard card).
+ *  - Drill-down tables (department / designation / users): weak = Developing or Weak Zone results; a group competency
+ *    is weak when any assessed learner is Developing or Weak Zone, competent when every assessed learner is
+ *    Proficient. Severity High when more than half are in the weak zone, Moderate when some are, Low when Developing only.
  *  - Weak zone (learner): status needs_improvement. Users requiring improvement: learners with at least one.
  *  - Competencies of a group: competencies mapped to the members' department / designation (deptid / desigid 0 = all)
  *    plus any competency assessed in the period.
@@ -175,13 +178,17 @@ class sgpage extends metrics {
         foreach ($latest as $uid => $items) {
             foreach ($items as $key => $s) {
                 if (!isset($per[$key])) {
-                    $per[$key] = ['sum' => 0.0, 'users' => 0, 'weakusers' => 0, 'n' => 0];
+                    $per[$key] = ['sum' => 0.0, 'users' => 0, 'weakusers' => 0, 'devusers' => 0, 'compusers' => 0, 'n' => 0];
                 }
                 $per[$key]['sum'] += $s['pct'];
                 $per[$key]['users']++;
                 $per[$key]['n'] += $s['n'];
                 if ($s['status'] === self::SG_WEAK) {
                     $per[$key]['weakusers']++;
+                } else if ($s['status'] === self::SG_MODERATE) {
+                    $per[$key]['devusers']++;
+                } else if ($s['status'] === self::SG_COMPETENT) {
+                    $per[$key]['compusers']++;
                 }
             }
         }
@@ -198,6 +205,37 @@ class sgpage extends metrics {
      */
     protected function threshold(): float {
         return (float)source::config('weakthreshold', 60);
+    }
+
+    /**
+     * Drill-down tables: a competency is weak in a group when at least one assessed learner's latest result is
+     * Developing (moderate) or Weak Zone (needs improvement).
+     *
+     * @param array $v per_item() entry
+     * @return bool
+     */
+    protected static function item_weak(array $v): bool {
+        return ($v['weakusers'] + $v['devusers']) > 0;
+    }
+
+    /**
+     * Drill-down tables: a competency is competent in a group when every assessed learner is Proficient.
+     *
+     * @param array $v per_item() entry
+     * @return bool
+     */
+    protected static function item_competent(array $v): bool {
+        return $v['users'] > 0 && $v['compusers'] === $v['users'];
+    }
+
+    /**
+     * Developing or Weak Zone status of one learner result (drill-down tables).
+     *
+     * @param string $status
+     * @return bool
+     */
+    protected static function status_weak(string $status): bool {
+        return $status === self::SG_WEAK || $status === self::SG_MODERATE;
     }
 
     /**
@@ -358,12 +396,12 @@ class sgpage extends metrics {
         $per = $this->per_item($mine);
         $comps = $this->mapped($members) + array_fill_keys(array_keys($per), true);
         $weak = 0;
+        $competent = 0;
         $sum = 0.0;
         $n = 0;
         foreach ($per as $v) {
-            if ($v['avg'] < $this->threshold()) {
-                $weak++;
-            }
+            $weak += self::item_weak($v) ? 1 : 0;
+            $competent += self::item_competent($v) ? 1 : 0;
             $sum += $v['sum'];
             $n += $v['users'];
         }
@@ -382,6 +420,7 @@ class sgpage extends metrics {
             'assessed' => count($per),
             'assessments' => $this->attempts($this->ws, $this->we, $members),
             'weak' => $weak,
+            'competent' => $competent,
             'needimprovement' => $ni,
             'avg' => $n ? round($sum / $n, 1) : 0,
         ];
@@ -410,9 +449,13 @@ class sgpage extends metrics {
                 $items = $latest[$uid] ?? [];
                 $sum = 0.0;
                 $weak = 0;
+                $competent = 0;
+                $weakzone = 0;
                 foreach ($items as $s) {
                     $sum += $s['pct'];
-                    $weak += $s['status'] === self::SG_WEAK ? 1 : 0;
+                    $weak += self::status_weak($s['status']) ? 1 : 0;
+                    $competent += $s['status'] === self::SG_COMPETENT ? 1 : 0;
+                    $weakzone += $s['status'] === self::SG_WEAK ? 1 : 0;
                 }
                 $memail = profile::normalise_manager($mvalues[$uid] ?? '');
                 $out[] = [
@@ -425,7 +468,9 @@ class sgpage extends metrics {
                     'assessed' => count($items),
                     'avg' => $items ? (int)round($sum / count($items)) : 0,
                     'weak' => $weak,
-                    'improvement' => $weak > 0 ? $yes : $no,
+                    'competent' => $competent,
+                    'improvement' => $weakzone > 0 ? $yes : $no,
+                    'improvementflag' => $weakzone > 0,
                 ];
             }
             usort($out, function($a, $b) {
@@ -497,20 +542,54 @@ class sgpage extends metrics {
         $items = $this->full_items();
         $out = [];
         foreach ($per as $key => $v) {
-            if ($v['avg'] >= $this->threshold()) {
+            if (!self::item_weak($v)) {
                 continue;
             }
-            $high = $v['users'] && ($v['weakusers'] * 2 > $v['users']);
+            // High: more than half of the assessed learners in the weak zone; Moderate: some in the weak zone;
+            // Low: Developing only.
+            $sev = $v['users'] && ($v['weakusers'] * 2 > $v['users']) ? 'high' : ($v['weakusers'] > 0 ? 'moderate' : 'low');
             $out[] = [
                 'name' => $items[$key]['name'] ?? $key,
                 'avg' => (int)round($v['avg']),
+                'users' => $v['users'],
+                'devusers' => $v['devusers'],
                 'weakusers' => $v['weakusers'],
-                'severity' => $high ? 'high' : 'moderate',
-                'severitylabel' => get_string($high ? 'sga_sev_high' : 'sga_sev_moderate', 'local_businessintelligence'),
+                'severity' => $sev,
+                'severitylabel' => get_string('sga_sev_' . $sev, 'local_businessintelligence'),
             ];
         }
         usort($out, function($a, $b) {
             return ($a['avg'] <=> $b['avg']) ?: strcmp($a['name'], $b['name']);
+        });
+        return $out;
+    }
+
+    /**
+     * Competent competencies of a department / designation (competent-count popup): every assessed learner Proficient.
+     *
+     * @param string $dept
+     * @param string $desig
+     * @return array
+     */
+    public function competent(string $dept, string $desig): array {
+        $members = $this->members($dept, $desig);
+        $per = $this->per_item($this->latest($this->ws, $this->we, $members));
+        $items = $this->full_items();
+        $out = [];
+        foreach ($per as $key => $v) {
+            if (!self::item_competent($v)) {
+                continue;
+            }
+            $out[] = [
+                'name' => $items[$key]['name'] ?? $key,
+                'type' => $items[$key]['type'] ?? '',
+                'avg' => (int)round($v['avg']),
+                'users' => $v['users'],
+                'assessments' => $v['n'],
+            ];
+        }
+        usort($out, function($a, $b) {
+            return ($b['avg'] <=> $a['avg']) ?: strcmp($a['name'], $b['name']);
         });
         return $out;
     }
@@ -566,6 +645,8 @@ class sgpage extends metrics {
         $rows = [];
         $sum = 0.0;
         $weak = 0;
+        $competent = 0;
+        $weakzone = 0;
         foreach ($latest as $key => $s) {
             $prev = null;
             foreach ($history[$key] ?? [] as [$t, $pct]) {
@@ -574,9 +655,12 @@ class sgpage extends metrics {
                 }
             }
             $score = (int)round($s['pct']);
-            $isweak = $s['status'] === self::SG_WEAK;
+            // Weak zone column: Developing or Weak Zone.
+            $isweak = self::status_weak($s['status']);
             $sum += $s['pct'];
             $weak += $isweak ? 1 : 0;
+            $competent += $s['status'] === self::SG_COMPETENT ? 1 : 0;
+            $weakzone += $s['status'] === self::SG_WEAK ? 1 : 0;
             $diff = $prev === null ? null : $score - (int)round($prev);
             $rows[] = [
                 'name' => $items[$key]['name'] ?? $key,
@@ -614,7 +698,9 @@ class sgpage extends metrics {
             'assessed' => count($latest),
             'avg' => $latest ? (int)round($sum / count($latest)) : 0,
             'weak' => $weak,
-            'improvement' => get_string($weak > 0 ? 'yes' : 'no'),
+            'competent' => $competent,
+            'improvement' => get_string($weakzone > 0 ? 'yes' : 'no'),
+            'improvementflag' => $weakzone > 0,
             'competencies' => $rows,
         ];
     }

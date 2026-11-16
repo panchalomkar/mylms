@@ -227,11 +227,15 @@ class roleplaypage extends analysis {
                 return $b['attempts'] <=> $a['attempts'];
             });
             $chart = array_map(function($r) use ($zonemeta) {
-                return ['label' => $r['name'], 'value' => $r['avg'], 'meta' => $zonemeta($r)];
+                return ['key' => $r['key'], 'label' => $r['name'], 'value' => $r['avg'], 'meta' => $zonemeta($r)];
             }, $rows);
+            // Overview chart: top 10 scenarios (most attempts) by default; the picker lets the user compare any of them.
+            $overviewchart = self::zonechart(self::s('an_roleplay_scen_overview'), self::s('an_roleplay_zone_info'), $chart,
+                self::s('an_roleplay_avgscore'));
+            $overviewchart['picker'] = ['top' => 10, 'label' => self::s('an_pick_scenarios'),
+                'search' => self::s('an_pick_search_scen')];
             return $info + [
-                'blocks' => [self::zonechart(self::s('an_roleplay_scen_overview'), self::s('an_roleplay_zone_info'), $chart,
-                    self::s('an_roleplay_avgscore'))],
+                'blocks' => [$overviewchart],
                 'table' => [
                     'title' => self::s('an_roleplay_scenarios'), 'info' => self::s('an_roleplay_scenarios_info'),
                     'columns' => [

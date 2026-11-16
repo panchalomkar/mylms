@@ -1,18 +1,4 @@
-{{!
-    @template local_businessintelligence/analysis
 
-    Generic "View Analysis" page (Trainer Performance, AI Role-Play, Learning & Performance Intelligence,
-    Competency Assessment): KPIs, overview charts and a multi-level drill-down with popups.
-    Filled over AJAX by local_businessintelligence/analysis.
-
-    Example context (json):
-    {
-        "report": "trainer", "title": "Trainer Performance Analytics", "titleinfo": "Info", "intro": "Intro",
-        "filters": {"count": 0, "selects": []},
-        "kpis": [{"key": "internal", "icon": "<svg></svg>", "label": "Internal Trainers", "info": "Info"}],
-        "kpicols": 1, "links": [], "haslinks": false, "iconset": []
-    }
-}}
 <div class="lbi lbi-lp lbi-an is-loading" data-region="lbi-analysis" data-report="{{report}}" id="lbi-{{uniqid}}">
     {{#filters}}{{> local_businessintelligence/filters}}{{/filters}}
 
