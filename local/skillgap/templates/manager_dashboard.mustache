@@ -1,631 +1,463 @@
-{{!
-  @template local_skillgap/manager_dashboard
-  Manager team analytics. Renders inside Moodle standard layout.
-}}
-<div class="local-skillgap container-fluid px-0">
-
-  <div class="d-flex align-items-center justify-content-between flex-wrap mb-4">
-    <div>
-      <h3 class="mb-0" style="color:#033252;">
-        <i class="fa fa-users mr-2" style="color:#eb980d;"></i>
-        {{#str}} manager_dashboard, local_skillgap {{/str}}
-      </h3>
-      <p class="text-muted small mb-0 mt-1">{{fullname}} &mdash; {{team_count}} reportees</p>
-    </div>
-  </div>
-
-  {{! Filter bar }}
-  <div class="card mb-4">
-    <div class="card-body py-2">
-      <form method="get" action="{{{wwwroot}}}/local/skillgap/manager/dashboard.php" class="form-inline flex-wrap" style="gap:8px;">
-        <div class="form-group mb-2 mr-2">
-          <label class="mr-2 small font-weight-bold">{{#str}} competency, local_skillgap {{/str}}</label>
-          <select name="compid" class="form-control form-control-sm" onchange="this.form.submit()">
-            {{#competencies}}<option value="{{id}}" {{#selected}}selected{{/selected}}>{{name}}</option>{{/competencies}}
-          </select>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  {{#no_team}}
-  <div class="alert alert-warning">
-    <i class="fa fa-info-circle mr-2"></i>{{#str}} no_team, local_skillgap {{/str}}
-  </div>
-  {{/no_team}}
-
-  {{^no_team}}
-  {{! Metric cards }}
-  <div class="row mb-4">
-    <div class="col-6 col-md-3 mb-3">
-      <div class="card h-100" style="border-top:4px solid #033252;">
-        <div class="card-body text-center py-3">
-          <i class="fa fa-users fa-2x mb-2" style="color:#033252;"></i>
-          <div class="h2 font-weight-bold mb-1" style="color:#033252;">{{team_count}}</div>
-          <div class="small text-muted text-uppercase">{{#str}} team_members, local_skillgap {{/str}}</div>
-        </div>
-      </div>
-    </div>
-    <div class="col-6 col-md-3 mb-3">
-      <div class="card h-100" style="border-top:4px solid #28a745;">
-        <div class="card-body text-center py-3">
-          <i class="fa fa-line-chart fa-2x mb-2 text-success"></i>
-          <div class="h2 font-weight-bold text-success mb-1">{{team_readiness}}%</div>
-          <div class="small text-muted text-uppercase">{{#str}} team_readiness, local_skillgap {{/str}}</div>
-        </div>
-      </div>
-    </div>
-    <div class="col-6 col-md-3 mb-3">
-      <div class="card h-100" style="border-top:4px solid #dc3545;">
-        <div class="card-body text-center py-3">
-          <i class="fa fa-exclamation-circle fa-2x mb-2 text-danger"></i>
-          <div class="h5 font-weight-bold text-danger mt-2 mb-1">{{most_failing}}</div>
-          <div class="small text-muted text-uppercase">{{#str}} most_failing, local_skillgap {{/str}}</div>
-        </div>
-      </div>
-    </div>
-    <div class="col-6 col-md-3 mb-3">
-      <div class="card h-100" style="border-top:4px solid #eb980d;">
-        <div class="card-body text-center py-3">
-          <i class="fa fa-trophy fa-2x mb-2" style="color:#eb980d;"></i>
-          <div class="h5 font-weight-bold mt-2 mb-1" style="color:#854F0B;">{{most_improved}}</div>
-          <div class="small text-muted text-uppercase">{{#str}} most_improved, local_skillgap {{/str}}</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="row mb-4">
-    {{! Competency Performance table with clickable counts }}
-    <div class="col-12 col-lg-7 mb-4">
-      <div class="card h-100">
-        <div class="card-header" style="background:#033252;color:#fff;">
-          <h5 class="mb-0"><i class="fa fa-bar-chart mr-2" style="color:#eb980d;"></i>{{#str}} competency_performance, local_skillgap {{/str}}</h5>
-        </div>
-        <div class="card-body p-0">
-          <div class="table-responsive">
-            <table class="table table-sm table-hover mb-0">
-              <thead class="thead-light">
-                <tr>
-                  <th>{{#str}} competency, local_skillgap {{/str}}</th>
-                  <th class="text-center">{{#str}} total, local_skillgap {{/str}}</th>
-                  <th class="text-center text-success">{{#str}} competent, local_skillgap {{/str}}</th>
-                  <th class="text-center text-danger">{{#str}} non_competent, local_skillgap {{/str}}</th>
-                  <th>{{#str}} avg_score, local_skillgap {{/str}}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {{#comp_report}}
-                <tr>
-                  <td class="font-weight-medium">{{compname}}</td>
-                  <td class="text-center">
-                    <button type="button" class="btn btn-sm btn-link p-0 font-weight-bold sg-drilldown-btn"
-                      style="color:#033252;"
-                      data-compname="{{compname}}"
-                      data-type="total"
-                      data-users="{{total_users_json}}">
-                      {{total_users}}
-                    </button>
-                  </td>
-                  <td class="text-center">
-                    <button type="button" class="btn btn-sm btn-link p-0 font-weight-bold text-success sg-drilldown-btn"
-                      data-compname="{{compname}}"
-                      data-type="competent"
-                      data-users="{{competent_users_json}}">
-                      {{competent}}
-                    </button>
-                  </td>
-                  <td class="text-center">
-                    <button type="button" class="btn btn-sm btn-link p-0 font-weight-bold text-danger sg-drilldown-btn"
-                      data-compname="{{compname}}"
-                      data-type="non_competent"
-                      data-users="{{non_competent_users_json}}">
-                      {{non_competent}}
-                    </button>
-                  </td>
-                  <td>
-                    <div class="progress mb-1" style="height:6px;min-width:55px;">
-                      <div class="progress-bar {{bar_class}}" style="width:{{avg_pct}}%;"></div>
-                    </div>
-                    <small>{{avg_pct}}%</small>
-                  </td>
-                </tr>
-                {{/comp_report}}
-                {{^comp_report}}
-                <tr><td colspan="5" class="text-center text-muted py-4">{{#str}} no_data, local_skillgap {{/str}}</td></tr>
-                {{/comp_report}}
-              </tbody>
-            </table>
-          </div>
-          <p class="text-muted small px-3 py-2 mb-0">
-            <i class="fa fa-info-circle mr-1"></i>Click any count to see the list of users.
-          </p>
-        </div>
-      </div>
-    </div>
-
-    {{! Team Member Drilldown with competency breakdown }}
-    <div class="col-12 col-lg-5 mb-4">
-      <div class="card h-100">
-        <div class="card-header" style="background:#033252;color:#fff;">
-          <h5 class="mb-0"><i class="fa fa-user mr-2" style="color:#eb980d;"></i>{{#str}} member_drilldown, local_skillgap {{/str}}</h5>
-        </div>
-        <div class="card-body p-0">
-          <div class="table-responsive">
-            <table class="table table-sm mb-0">
-              <thead class="thead-light">
-                <tr>
-                  <th>{{#str}} name, local_skillgap {{/str}}</th>
-                  <th class="text-center">Avg</th>
-                  <th>{{#str}} status, local_skillgap {{/str}}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {{#team_members}}
-                {{! Main member row — clickable to expand competencies }}
-                <tr class="sg-member-row" style="cursor:pointer;" data-userid="{{userid}}">
-                  <td class="font-weight-medium">
-                    <i class="fa fa-chevron-right mr-1 sg-member-chevron" style="font-size:10px;color:#eb980d;transition:transform .2s;"></i>
-                    {{fullname}}
-                  </td>
-                  <td class="text-center">{{avg_score}}%</td>
-                  <td><span class="badge badge-{{badge_class}}">{{status_label}}</span></td>
-                </tr>
-                {{! Competency breakdown row — hidden by default }}
-                {{#has_comps}}
-                <tr class="sg-member-comps d-none" data-userid="{{userid}}">
-                  <td colspan="3" class="p-0">
-                    <table class="table table-sm mb-0" style="background:#f8f9fa;">
-                      <thead>
-                        <tr style="font-size:11px;color:#6c757d;">
-                          <th class="pl-4">Competency</th>
-                          <th class="text-center">Score</th>
-                          <th>Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {{#member_comps}}
-                        <tr style="font-size:12px;">
-                          <td class="pl-4">{{compname}}</td>
-                          <td class="text-center">{{score}}</td>
-                          <td><span class="badge badge-{{badge_class}}" style="font-size:10px;">{{status_label}}</span></td>
-                        </tr>
-                        {{/member_comps}}
-                      </tbody>
-                    </table>
-                  </td>
-                </tr>
-                {{/has_comps}}
-                {{/team_members}}
-                {{^team_members}}
-                <tr><td colspan="3" class="text-center text-muted py-3">{{#str}} no_team, local_skillgap {{/str}}</td></tr>
-                {{/team_members}}
-              </tbody>
-            </table>
-          </div>
-          <p class="text-muted small px-3 py-2 mb-0">
-            <i class="fa fa-info-circle mr-1"></i>Click a member row to expand their competency scores.
-          </p>
-        </div>
-      </div>
-    </div>
-  </div>
-  {{/no_team}}
-</div>
-
-{{! ── Drilldown Modal ─────────────────────────────────────────────────────── }}
-<div class="modal fade"
-     id="sg-drilldown-modal"
-     tabindex="-1"
-     role="dialog"
-     aria-hidden="true">
-
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-
-        <div class="modal-content sg-modal">
-
-            <div class="modal-header p-2 sg-header">
-
-                <h4 class="modal-title text-light d-flex align-items-center">
-
-                    <span class="sg-icon">
-                        <i class="fa fa-users"></i>
-                    </span>
-
-                    <span id="sg-drilldown-heading"></span>
-
-                </h4>
-
-                <button class="close text-white"
-                        data-dismiss="modal"
-                        data-bs-dismiss="modal">
-
-                    <span>&times;</span>
-
-                </button>
-
-            </div>
-
-            <div class="px-3 py-3 bg-white border-bottom d-none">
-
-                <input
-                    type="text"
-                    id="sg-search-user"
-                    class="form-control"
-                    placeholder="Search employee...">
-
-            </div>
-
-            <div
-                class="modal-body p-0 "style="    margin: 10px;
-    border-radius: 10px;"
-                id="sg-drilldown-body">
-
-            </div>
-
-            <div class="modal-footer mt-3 p-2" style="    justify-content: space-between;">
-
-                <div class="text-muted">
-
-                    Showing
-
-                    <strong id="sg-total-users">
-                        0
-                    </strong>
-
-                    Team Members
-
-                </div>
-
-                <button
-                    class="btn sg-btn"
-                    data-dismiss="modal"
-                    data-bs-dismiss="modal">
-
-                    Close
-
-                </button>
-
-            </div>
-
-        </div>
-
-    </div>
-
-</div>
+{{! @template local_skillgap/manager_dashboard - team analytics (Figma UI) }}
 <style>
-.sg-modal{
-    border:none;
-    border-radius:14px;
-    overflow:hidden;
-    box-shadow:0 20px 60px rgba(0,0,0,.25);
+  .local-skillgap-mgr{
+    --sg-navy-1:#0A1F3D;
+    --sg-navy-2:#0D2647;
+    --sg-orange:#F5A623;
+    --sg-orange-light:#FDF1DC;
+    --sg-blue:#2F6FED;
+    --sg-blue-light:#EAF0FE;
+    --sg-green:#1E9E58;
+    --sg-green-light:#E7F8EE;
+    --sg-amber:#B45309;
+    --sg-amber-light:#FEF3DC;
+    --sg-red:#E5484D;
+    --sg-red-light:#FDEAEA;
+    --sg-gray-light:#EEF1F5;
+    --sg-gray-bg:#F5F7FA;
+    --sg-border:#E7EBF1;
+    --sg-text-muted:#8A93A3;
+    --sg-text-dark:#1B2A41;
+    font-family:inherit;color:var(--sg-text-dark);background:var(--sg-gray-bg);
+    padding:24px;border-radius:14px;
+  }
+  .local-skillgap-mgr *{box-sizing:border-box;}
+  .local-skillgap-mgr *{box-sizing:border-box;}
+#page-local-skillgap-manager-dashboard div[role="main"] {
+    filter: none;
+    padding: 0px !important;
+    box-shadow: none !important;
+    background: #f6f8fc;
 }
+  @keyframes sgUp{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+  .sg-anim{opacity:0;animation:sgUp .45s ease forwards;}
 
-.sg-header{
-    background:#003152;
-    color:#fff;
-    padding:18px 25px;
-}
+  /* ── Top bar ── */
+  .sg-topbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--sg-border);margin-bottom:18px;}
+  .sg-identity{display:flex;align-items:center;gap:12px;}
+  .sg-avatar{width:42px;height:42px;border-radius:50%;background:var(--sg-orange);color:#fff;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .sg-identity .sg-name{font-weight:700;font-size:15px;color:var(--sg-text-dark);}
+  .sg-identity .sg-role{font-size:12.5px;color:var(--sg-text-muted);}
+  .sg-btn-outline{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--sg-border);border-radius:24px;
+    padding:8px 16px;font-size:13px;font-weight:600;color:var(--sg-text-dark);text-decoration:none;}
+  .sg-btn-outline:hover{border-color:var(--sg-navy-1);color:var(--sg-text-dark);text-decoration:none;}
+  .sg-btn-outline i{color:var(--sg-text-muted);}
 
-.sg-icon{
-    width:45px;
-    height:45px;
-    border-radius:50%;
-    background:#eb980d;
-    color:#003152;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    margin-right:15px;
-    font-size:20px;
-    font-weight:bold;
-}
+  /* ── Page head ── */
+  .sg-page-head{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:18px;}
+  .sg-head-left{display:flex;align-items:center;gap:14px;}
+  .sg-head-icon{width:46px;height:46px;border-radius:12px;background:var(--sg-orange-light);color:var(--sg-orange);
+    display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;}
+  .sg-page-head h2{margin:0;font-weight:800;font-size:27px;color:var(--sg-text-dark);}
+  .sg-page-head .sg-sub{color:var(--sg-text-muted);font-size:13px;margin-top:2px;}
+  .sg-live-pill{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--sg-border);border-radius:24px;padding:7px 14px;font-size:12.5px;font-weight:600;color:var(--sg-text-dark);}
+  .sg-live-dot{width:8px;height:8px;border-radius:50%;background:var(--sg-green);}
 
-.sg-header .close{
-    color:#fff;
-    opacity:1;
-    text-shadow:none;
-    font-size:30px;
-}
+  /* ── Stat cards ── */
+  .sg-stat{background:#fff;border:1px solid var(--sg-border);border-radius:14px;padding:18px 18px;height:100%;border-top:4px solid var(--sg-navy-1);}
+  .sg-stat.sg-t-green{border-top-color:var(--sg-green);}
+  .sg-stat.sg-t-red{border-top-color:var(--sg-red);}
+  .sg-stat.sg-t-orange{border-top-color:var(--sg-orange);}
+  .sg-stat-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+  .sg-stat-ic{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;background:var(--sg-orange-light);color:var(--sg-orange);}
+  .sg-stat.sg-t-green .sg-stat-ic{background:var(--sg-green-light);color:var(--sg-green);}
+  .sg-stat.sg-t-red .sg-stat-ic{background:var(--sg-red-light);color:var(--sg-red);}
+  .sg-stat.sg-t-orange .sg-stat-ic{background:var(--sg-orange-light);color:var(--sg-orange);}
+  .sg-stat-label{font-size:12.5px;font-weight:700;color:var(--sg-text-dark);}
+  .sg-stat-val{font-size:30px;font-weight:800;color:var(--sg-text-dark);line-height:1;}
+  .sg-stat-val.sg-sm{font-size:19px;}
+  .sg-stat-desc{font-size:12px;color:var(--sg-text-muted);margin-top:8px;}
 
-.sg-header .close:hover{
-    transform:rotate(90deg);
-    transition:.25s;
-}
+  /* ── Filter ── */
+  .sg-filter-card{background:#fff;border:1px solid var(--sg-border);border-radius:12px;padding:12px 16px;margin-bottom:18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+  .sg-filter-card label{font-size:12.5px;font-weight:700;color:var(--sg-text-dark);margin:0;}
 
-#sg-search-user{
-    border-radius:25px;
-    height:42px;
-}
+  /* ── Searchable combobox ── */
+  .sg-combo{position:relative;min-width:260px;}
+  .sg-combo-btn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:1px solid var(--sg-border);border-radius:10px;
+    padding:9px 14px;font-size:13.5px;background:#fff;color:var(--sg-text-dark);cursor:pointer;text-align:left;}
+  .sg-combo-btn:hover{border-color:#cfd7e3;}
+  .sg-combo-btn i{color:var(--sg-text-muted);font-size:11px;transition:transform .2s;}
+  .sg-combo.open .sg-combo-btn i{transform:rotate(180deg);}
+  .sg-combo-panel{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:50;background:#fff;border:1px solid var(--sg-border);
+    border-radius:12px;box-shadow:0 12px 30px rgba(10,31,61,.14);overflow:hidden;display:none;}
+  .sg-combo.open .sg-combo-panel{display:block;}
+  .sg-combo-search{position:relative;padding:10px;border-bottom:1px solid var(--sg-border);}
+  .sg-combo-search i{position:absolute;left:20px;top:50%;transform:translateY(-50%);color:var(--sg-text-muted);font-size:11px;}
+  .sg-combo-search input{width:100%;border:1px solid var(--sg-border);border-radius:8px;padding:7px 10px 7px 28px;font-size:13px;background:var(--sg-gray-bg);}
+  .sg-combo-list{max-height:260px;overflow:auto;padding:6px;}
+  .sg-combo-opt{padding:8px 12px;border-radius:8px;font-size:13.5px;color:var(--sg-text-dark);cursor:pointer;}
+  .sg-combo-opt:hover{background:var(--sg-gray-bg);}
+  .sg-combo-opt.active{background:var(--sg-blue-light);color:var(--sg-blue);font-weight:700;}
+  .sg-combo-empty{padding:12px;text-align:center;color:var(--sg-text-muted);font-size:12.5px;}
 
-#sg-drilldown-body{
-    max-height:550px;
-    overflow:auto;
-}
+  /* ── Cards ── */
+  .sg-card{background:#fff;border:1px solid var(--sg-border);border-radius:14px;overflow:hidden;}
+  .sg-section-header{background:var(--sg-navy-1);color:#fff;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+  .sg-section-header h5{color:#fff;margin:0;font-weight:700;font-size:15px;display:flex;align-items:center;gap:10px;}
+  .sg-section-ic{width:30px;height:30px;border-radius:50%;background:var(--sg-orange);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;}
+  .sg-section-header .sg-note{color:rgba(255,255,255,.75);font-size:12.5px;background:rgba(255,255,255,.12);padding:4px 12px;border-radius:14px;}
 
-#sg-drilldown-body table{
-    margin:0;
-}
+  /* ── Perf table ── */
+  .local-skillgap-mgr table thead th{padding:12px 16px;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--sg-text-muted);font-weight:700;border-top:none;border-bottom:1px solid var(--sg-border);background:#F8FAFC;}
+  .local-skillgap-mgr table td{vertical-align:middle;border-color:var(--sg-border);font-size:13.5px;padding:14px 16px;}
+  .sg-comp-name{font-weight:700;color:var(--sg-blue);}
+  .sg-count-btn{background:none;border:none;font-weight:800;font-size:14px;cursor:pointer;padding:0;}
+  .sg-count-total{color:var(--sg-text-dark);}
+  .sg-count-ok{color:var(--sg-green);}
+  .sg-count-bad{color:var(--sg-red);}
+  .sg-avgwrap{display:flex;align-items:center;gap:10px;}
+  .sg-progress-track{background:var(--sg-gray-light);border-radius:6px;height:7px;overflow:hidden;flex:1 1 auto;min-width:120px;max-width:280px;}
+  .sg-progress-fill{height:100%;border-radius:6px;background:var(--sg-navy-1);width:0;transition:width .8s ease;}
+  .sg-avg-val{font-weight:700;font-size:13px;color:var(--sg-text-muted);min-width:38px;text-align:right;}
+  .sg-table-foot{font-size:12px;color:var(--sg-text-muted);padding:12px 16px;display:flex;align-items:center;gap:6px;}
+  .sg-table-foot i{color:var(--sg-text-muted);}
 
-#sg-drilldown-body thead{
-    position:sticky;
-    top:0;
-    z-index:10;
-}
+  /* ── Member drilldown cards ── */
+  .sg-md-toolbar{padding:14px 20px;border-bottom:1px solid var(--sg-border);}
+  .sg-md-search{position:relative;}
+  .sg-md-search i{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--sg-text-muted);font-size:12px;}
+  .sg-md-search input{width:100%;border:1px solid var(--sg-border);border-radius:10px;padding:10px 14px 10px 34px;font-size:13.5px;background:var(--sg-gray-bg);}
+  .sg-md-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:18px 20px;}
+  @media (max-width:960px){.sg-md-grid{grid-template-columns:repeat(2,1fr);}}
+  @media (max-width:640px){.sg-md-grid{grid-template-columns:1fr;}}
+  .sg-mcard{border:1px solid var(--sg-border);border-radius:12px;overflow:hidden;background:#fff;transition:box-shadow .2s,border-color .2s;}
+  .sg-mcard:hover{box-shadow:0 6px 18px rgba(10,31,61,.08);border-color:#d7dee8;}
+  .sg-mcard-head{display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;}
+  .sg-mcard-av{width:34px;height:34px;border-radius:50%;background:var(--sg-orange-light);color:var(--sg-amber);font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .sg-mcard-id{flex:1 1 auto;min-width:0;}
+  .sg-mcard-name{font-weight:700;font-size:13.5px;color:var(--sg-text-dark);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .sg-mcard-role{font-size:11.5px;color:var(--sg-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .sg-mcard-pct{font-weight:800;font-size:13.5px;color:var(--sg-text-dark);}
+  .sg-pill{border-radius:16px;font-size:10.5px;font-weight:700;padding:3px 9px;white-space:nowrap;background:var(--sg-gray-light);color:var(--sg-text-muted);}
+  .sg-pill-ok{background:var(--sg-green-light);color:var(--sg-green);}
+  .sg-pill-bad{background:var(--sg-red-light);color:var(--sg-red);}
+  .sg-pill-warn{background:var(--sg-amber-light);color:var(--sg-amber);}
+  .sg-mcard-caret{color:var(--sg-text-muted);font-size:12px;transition:transform .2s;}
+  .sg-mcard.open .sg-mcard-caret{transform:rotate(180deg);}
+  .sg-mcard-body{border-top:1px solid var(--sg-border);padding:4px 14px 10px;display:none;}
+  .sg-mcard.open .sg-mcard-body{display:block;}
+  .sg-mc-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--sg-gray-light);font-size:12.5px;}
+  .sg-mc-row:last-child{border-bottom:none;}
+  .sg-mc-name{color:var(--sg-text-dark);}
+  .sg-mc-right{display:flex;align-items:center;gap:10px;}
+  .sg-mc-score{color:var(--sg-text-muted);font-weight:600;font-size:12px;}
 
-#sg-drilldown-body thead th{
-  background: #ec9707;
-    color: #fff;
-    border: none;
-    padding: 6px;
-    font-size: 14px;
-}
+  .sg-pagination{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-top:1px solid var(--sg-border);font-size:12.5px;color:var(--sg-text-muted);flex-wrap:wrap;gap:8px;}
+  .sg-page-btn{width:32px;height:32px;border-radius:50%;background:#fff;border:1px solid var(--sg-border);color:var(--sg-text-dark);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;}
+  .sg-page-btn:disabled{opacity:.4;cursor:default;}
 
-#sg-drilldown-body tbody td{
-    padding:6px;
-    vertical-align:middle;
-}
-
-#sg-drilldown-body tbody tr:nth-child(even){
-    background:#fafafa;
-}
-
-#sg-drilldown-body tbody tr:hover{
-    background:#eef5ff;
-}
-
-.sg-score{
-    font-weight:700;
-    color:#003152;
-}
-
-.sg-footer{
-    background:#fff;
-}
-
-.sg-btn{
-    background:#003152;
-    color:#fff;
-    border-radius:30px;
-    padding:8px 24px;
-}
-
-.sg-btn:hover{
-    background:#00203a;
-    color:#fff;
-}
-
-.sg-badge{
-    min-width:120px;
-    display:inline-block;
-    text-align:center;
-    border-radius:25px;
-    padding:7px 14px;
-    color:#fff;
-    font-weight:600;
-    font-size:11px
-}
+  .sg-alert-warn{background:var(--sg-orange-light);border:1px solid #F3D89A;border-radius:12px;padding:14px 18px;font-size:13.5px;color:#8a5a00;display:flex;align-items:center;gap:10px;}
+  .sg-alert-warn i{color:var(--sg-orange);}
 </style>
 
- <script>
-(function() {
-  function showModal(modalEl) {
-    if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
-      bootstrap.Modal.getOrCreateInstance(modalEl).show();
-    } else {
-      modalEl.classList.add('show');
-      modalEl.style.display = 'block';
-      modalEl.removeAttribute('aria-hidden');
-      document.body.classList.add('modal-open');
-      var backdrop = document.createElement('div');
-      backdrop.className = 'modal-backdrop fade show';
-      backdrop.id = 'sg-modal-backdrop';
-      document.body.appendChild(backdrop);
-    }
-  }
+<div class="local-skillgap-mgr">
 
-  function hideModal(modalEl) {
-    if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
-      bootstrap.Modal.getOrCreateInstance(modalEl).hide();
-    } else {
-      modalEl.classList.remove('show');
-      modalEl.style.display = 'none';
-      modalEl.setAttribute('aria-hidden', 'true');
-      document.body.classList.remove('modal-open');
-      var backdrop = document.getElementById('sg-modal-backdrop');
-      if (backdrop) { backdrop.remove(); }
-    }
-  }
+  {{! ── Top bar ── }}
+  <div class="sg-topbar">
+    <div class="sg-identity">
+      <div class="sg-avatar" id="sg-mgr-av">{{manager_initials}}</div>
+      <div>
+        <div class="sg-name">{{fullname}}</div>
+        <div class="sg-role">{{manager_subtitle}}</div>
+      </div>
+    </div>
+    <a href="{{{wwwroot}}}/local/skillgap/user/dashboard.php" class="sg-btn-outline"><i class="fa fa-arrow-left mr-2"></i>My dashboard</a>
+  </div>
 
-  // ── Competency count drilldown popup ────────────────────────────────────
-  document.addEventListener('click', function(e) {
-    var btn = e.target.closest('.sg-drilldown-btn');
-    if (!btn) { return; }
+  {{! ── Page head ── }}
+  <div class="sg-page-head">
+    <div class="sg-head-left">
+      <div class="sg-head-icon"><i class="fa fa-bar-chart"></i></div>
+      <div>
+        <h2>{{#str}} manager_dashboard, local_skillgap {{/str}}</h2>
+        <div class="sg-sub">{{team_count}} team members &nbsp;&bull;&nbsp; Current team overview</div>
+      </div>
+    </div>
+    <span class="sg-live-pill"><span class="sg-live-dot"></span>Current team overview</span>
+  </div>
 
-    var compname = btn.getAttribute('data-compname') || '';
-    var type     = btn.getAttribute('data-type')     || 'total';
-    var users    = [];
-    try {
-      var b64 = btn.getAttribute('data-users') || '';
-      users = b64 ? JSON.parse(atob(b64)) : [];
-    } catch(ex) { users = []; }
+  {{^no_team}}
+  {{! ── Stat cards ── }}
+  <div class="row mb-4">
+    <div class="col-6 col-md-3 mb-3"><div class="sg-stat sg-anim" style="animation-delay:.02s">
+      <div class="sg-stat-head"><span class="sg-stat-ic"><i class="fa fa-users"></i></span><span class="sg-stat-label">Team members</span></div>
+      <div class="sg-stat-val">{{team_count}}</div><div class="sg-stat-desc">In your reporting group</div>
+    </div></div>
+    <div class="col-6 col-md-3 mb-3"><div class="sg-stat sg-t-green sg-anim" style="animation-delay:.08s">
+      <div class="sg-stat-head"><span class="sg-stat-ic"><i class="fa fa-line-chart"></i></span><span class="sg-stat-label">Team readiness</span></div>
+      <div class="sg-stat-val">{{team_readiness}}%</div><div class="sg-stat-desc">Average assessment score</div>
+    </div></div>
+    <div class="col-6 col-md-3 mb-3"><div class="sg-stat sg-t-red sg-anim" style="animation-delay:.14s">
+      <div class="sg-stat-head"><span class="sg-stat-ic"><i class="fa fa-exclamation-circle"></i></span><span class="sg-stat-label">Focus area</span></div>
+      <div class="sg-stat-val sg-sm">{{most_failing}}</div><div class="sg-stat-desc">Lowest average competency</div>
+    </div></div>
+    <div class="col-6 col-md-3 mb-3"><div class="sg-stat sg-t-orange sg-anim" style="animation-delay:.20s">
+      <div class="sg-stat-head"><span class="sg-stat-ic"><i class="fa fa-trophy"></i></span><span class="sg-stat-label">Most improved</span></div>
+      <div class="sg-stat-val sg-sm">{{most_improved}}</div><div class="sg-stat-desc">Needs more assessment history</div>
+    </div></div>
+  </div>
 
-    var typeLabel = type === 'competent'     ? 'Competent'
-                  : type === 'non_competent' ? 'Non-Competent'
-                  : 'All';
+  {{! ── Competency filter ── }}
+  <div class="sg-filter-card">
+    <form method="get" action="{{{wwwroot}}}/local/skillgap/manager/dashboard.php" class="d-flex align-items-center" style="gap:10px;" id="sg-comp-form">
+      <label>{{#str}} competency, local_skillgap {{/str}}</label>
+      <div class="sg-combo" id="sg-comp-combo">
+        <input type="hidden" name="compid" id="sg-comp-input" value="">
+        <button type="button" class="sg-combo-btn" id="sg-comp-btn"><span id="sg-comp-label">All competencies</span><i class="fa fa-chevron-down"></i></button>
+        <div class="sg-combo-panel">
+          <div class="sg-combo-search"><i class="fa fa-search"></i><input type="text" id="sg-comp-filter" placeholder="Search competency..." autocomplete="off"></div>
+          <div class="sg-combo-list" id="sg-comp-list">
+            {{#competencies}}<div class="sg-combo-opt{{#selected}} active{{/selected}}" data-value="{{id}}">{{name}}</div>{{/competencies}}
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
 
-    document.getElementById('sg-drilldown-heading').textContent =
-      compname + ' \u2014 ' + typeLabel + ' (' + users.length + ')';
+  {{! ── Competency performance ── }}
+  <div class="sg-card mb-4 sg-anim" style="animation-delay:.05s">
+    <div class="sg-section-header">
+      <h5><span class="sg-section-ic"><i class="fa fa-bar-chart"></i></span>Competency performance</h5>
+      <span class="sg-note"><span id="sg-comp-count">0</span> competencies</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table mb-0">
+        <thead><tr>
+          <th>Competency</th>
+          <th class="text-center">Total</th>
+          <th class="text-center">Competent</th>
+          <th class="text-center">Needs Focus</th>
+          <th>Average Score</th>
+        </tr></thead>
+        <tbody>
+          {{#comp_report}}
+          <tr class="sg-comp-row">
+            <td><span class="sg-comp-name">{{compname}}</span></td>
+            <td class="text-center"><button type="button" class="sg-count-btn sg-count-total sg-drilldown-btn" data-compname="{{compname}}" data-type="total" data-users="{{total_users_json}}">{{total_users}}</button></td>
+            <td class="text-center"><button type="button" class="sg-count-btn sg-count-ok sg-drilldown-btn" data-compname="{{compname}}" data-type="competent" data-users="{{competent_users_json}}">{{competent}}</button></td>
+            <td class="text-center"><button type="button" class="sg-count-btn sg-count-bad sg-drilldown-btn" data-compname="{{compname}}" data-type="non_competent" data-users="{{non_competent_users_json}}">{{non_competent}}</button></td>
+            <td><div class="sg-avgwrap"><div class="sg-progress-track"><div class="sg-progress-fill" data-pct="{{avg_pct}}"></div></div><span class="sg-avg-val">{{avg_pct}}%</span></div></td>
+          </tr>
+          {{/comp_report}}
+          {{^comp_report}}<tr><td colspan="5" class="text-center text-muted py-4">{{#str}} no_data, local_skillgap {{/str}}</td></tr>{{/comp_report}}
+        </tbody>
+      </table>
+    </div>
+    <div class="sg-table-foot"><i class="fa fa-info-circle"></i>Select a competency count to see the team members behind the result.</div>
+  </div>
 
-var body=document.getElementById("sg-drilldown-body");
+  {{! ── Team member drilldown (cards) ── }}
+  <div class="sg-card sg-mdcard sg-anim" style="animation-delay:.1s">
+    <div class="sg-section-header">
+      <h5><span class="sg-section-ic"><i class="fa fa-user"></i></span>Team member drilldown</h5>
+      <span class="sg-note">{{team_count}} people</span>
+    </div>
+    <div class="sg-md-toolbar">
+      <div class="sg-md-search"><i class="fa fa-search"></i><input type="text" id="sg-md-search" placeholder="Find a team member" autocomplete="off"></div>
+    </div>
+    <div class="sg-md-grid" id="sg-md-grid">
+      {{#team_members}}
+      <div class="sg-mcard sg-member" data-name="{{fullname}}">
+        <div class="sg-mcard-head">
+          <div class="sg-mcard-av" data-name="{{fullname}}">--</div>
+          <div class="sg-mcard-id">
+            <div class="sg-mcard-name">{{fullname}}</div>
+            <div class="sg-mcard-role">{{department}}{{#designation}} &middot; {{designation}}{{/designation}}</div>
+          </div>
+          <span class="sg-mcard-pct">{{avg_score}}%</span>
+          <span class="sg-pill sg-status-pill" data-badge="{{badge_class}}" data-label="{{status_label}}">{{status_label}}</span>
+          {{#has_comps}}<i class="fa fa-chevron-down sg-mcard-caret"></i>{{/has_comps}}
+        </div>
+        {{#has_comps}}
+        <div class="sg-mcard-body">
+          {{#member_comps}}
+          <div class="sg-mc-row">
+            <span class="sg-mc-name">{{compname}}</span>
+            <span class="sg-mc-right">
+              <span class="sg-mc-score">{{score}}</span>
+              <span class="sg-pill sg-status-pill" data-badge="{{badge_class}}" data-label="{{status_label}}">{{status_label}}</span>
+            </span>
+          </div>
+          {{/member_comps}}
+        </div>
+        {{/has_comps}}
+      </div>
+      {{/team_members}}
+      {{^team_members}}<div class="text-muted small p-2">{{#str}} no_team, local_skillgap {{/str}}</div>{{/team_members}}
+    </div>
+    <div class="sg-pagination">
+      <span class="sg-page-info"></span>
+      <span><button type="button" class="sg-page-btn sg-page-prev"><i class="fa fa-chevron-left"></i></button>
+      <button type="button" class="sg-page-btn sg-page-next"><i class="fa fa-chevron-right"></i></button></span>
+    </div>
+    <div class="sg-table-foot"><i class="fa fa-info-circle"></i>Choose a team member to view competency scores.</div>
+  </div>
+  {{/no_team}}
 
-if(users.length===0){
-
-body.innerHTML='<div class="text-center py-5">'+
-'<i class="fa fa-users fa-3x text-muted mb-3"></i>'+
-'<h5>No Users Found</h5>'+
-'</div>';
-
-}else{
-
-let rows="";
-
-users.forEach(function(u,index){
-
-let color="#6c757d";
-
-if(u.badge_class==="success")
-color="#28a745";
-
-if(u.badge_class==="warning")
-color="#ffc107";
-
-if(u.badge_class==="danger")
-color="#dc3545";
-
-rows+=`
-
-<tr>
-
-<td class="text-center">
-${index+1}
-</td>
-
-<td>
-<strong>${u.fullname}</strong>
-</td>
-
-<td class="text-center">
-<span class="sg-score">
-${u.score}%
-</span>
-</td>
-
-<td class="text-center">
-
-<span
-class="sg-badge"
-style="background:${color};">
-
-${u.status_label}
-
-</span>
-
-</td>
-
-</tr>
-
-`;
-
-});
-
-body.innerHTML=`
-
-<div class="table-responsive">
-
-<table
-class="table table-hover align-middle mb-0">
-
-<thead>
-
-<tr>
-
-<th width="70">
-#
-</th>
-
-<th>
-Employee Name
-</th>
-
-<th width="120" class="text-center">
-Score
-</th>
-
-<th width="170" class="text-center">
-Status
-</th>
-
-</tr>
-
-</thead>
-
-<tbody id="sg-user-table" class="mt-2">
-
-${rows}
-
-</tbody>
-
-</table>
-
+  {{#no_team}}
+  <div class="sg-alert-warn"><i class="fa fa-info-circle"></i>{{#str}} no_team, local_skillgap {{/str}}</div>
+  {{/no_team}}
 </div>
 
-`;
+{{! ── Drilldown modal (restyled, same behaviour) ── }}
+<div class="modal fade" id="sg-drilldown-modal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content sg-modal">
+      <div class="modal-header p-2 sg-header">
+        <h4 class="modal-title text-light d-flex align-items-center"><span class="sg-micon"><i class="fa fa-users"></i></span><span id="sg-drilldown-heading"></span></h4>
+        <button class="close text-white" data-dismiss="modal" data-bs-dismiss="modal"><span>&times;</span></button>
+      </div>
+      <div class="px-3 py-3 bg-white border-bottom"><input type="text" id="sg-search-user" class="form-control" placeholder="Search employee..."></div>
+      <div class="modal-body p-0" style="margin:10px;border-radius:10px;" id="sg-drilldown-body"></div>
+      <div class="modal-footer mt-3 p-2" style="justify-content:space-between;">
+        <div class="text-muted">Showing <strong id="sg-total-users">0</strong> Team Members</div>
+        <button class="btn sg-dbtn" data-dismiss="modal" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+<style>
+  .sg-modal{border:none;border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(10,31,61,.25);}
+  .sg-header{background:#0A1F3D;color:#fff;padding:18px 25px;}
+  .sg-micon{width:45px;height:45px;border-radius:50%;background:#F5A623;color:#0A1F3D;display:flex;align-items:center;justify-content:center;margin-right:15px;font-size:20px;}
+  .sg-header .close{color:#fff;opacity:1;text-shadow:none;font-size:30px;}
+  .sg-header .close:hover{transform:rotate(90deg);transition:.25s;}
+  #sg-search-user{border-radius:25px;height:42px;}
+  #sg-drilldown-body{max-height:550px;overflow:auto;}
+  #sg-drilldown-body table{margin:0;}
+  #sg-drilldown-body thead{position:sticky;top:0;z-index:10;}
+  #sg-drilldown-body thead th{background:#F5A623;color:#fff;border:none;padding:8px;font-size:13px;}
+  #sg-drilldown-body tbody td{padding:8px;vertical-align:middle;}
+  #sg-drilldown-body tbody tr:nth-child(even){background:#fafafa;}
+  #sg-drilldown-body tbody tr:hover{background:#eef5ff;}
+  .sg-score{font-weight:700;color:#0A1F3D;}
+  .sg-dbtn{background:#0A1F3D;color:#fff;border-radius:30px;padding:8px 24px;}
+  .sg-dbtn:hover{background:#0D2647;color:#fff;}
+  .sg-badge{min-width:120px;display:inline-block;text-align:center;border-radius:25px;padding:7px 14px;color:#fff;font-weight:600;font-size:11px;}
+</style>
 
-}
+<script>
+(function() {
+  var root = document.querySelector('.local-skillgap-mgr');
+  if (!root) { return; }
 
-document.getElementById("sg-total-users").innerHTML=users.length;
+  /* Avatar initials (manager + members) */
+  function initials(name){ var w=(name||'').trim().split(/\s+/).filter(Boolean); return (w.length>=2?(w[0][0]+w[1][0]):(w[0]?w[0][0]:'?')).toUpperCase(); }
+  var mav = document.getElementById('sg-mgr-av');
+  if (mav && !mav.textContent.trim()) { var nm=root.querySelector('.sg-name'); mav.textContent = initials(nm?nm.textContent:''); }
+  root.querySelectorAll('.sg-mcard-av').forEach(function(a){ a.textContent = initials(a.getAttribute('data-name')); });
 
-document.getElementById("sg-search-user").value="";
-
-document.getElementById("sg-search-user").onkeyup=function(){
-
-let value=this.value.toLowerCase();
-
-document.querySelectorAll("#sg-user-table tr").forEach(function(row){
-
-row.style.display=row.innerText.toLowerCase().includes(value)
-? ""
-: "none";
-
-});
-
-};
-
-showModal(document.getElementById("sg-drilldown-modal"));
+  /* Status pills: colour + Figma wording derived from existing badge_class */
+  root.querySelectorAll('.sg-status-pill').forEach(function(p){
+    var b = (p.getAttribute('data-badge')||'').toLowerCase();
+    if (b === 'success') { p.classList.add('sg-pill-ok'); p.textContent = 'Competent'; }
+    else if (b === 'warning') { p.classList.add('sg-pill-warn'); p.textContent = 'Needs focus'; }
+    else if (b === 'danger') { p.classList.add('sg-pill-bad'); p.textContent = 'Needs focus'; }
+    else { p.textContent = p.getAttribute('data-label') || p.textContent; }
   });
 
-  // ── Close modal — close button ───────────────────────────────────────────
-  document.addEventListener('click', function(e) {
-    if (e.target.closest('[data-dismiss="modal"], [data-bs-dismiss="modal"]')) {
-      var modalEl = document.getElementById('sg-drilldown-modal');
-      hideModal(modalEl);
+  /* Competency count badge + animate average-score bars */
+  var cc = document.getElementById('sg-comp-count');
+  if (cc) { cc.textContent = root.querySelectorAll('.sg-comp-row').length; }
+  setTimeout(function(){ root.querySelectorAll('.sg-progress-fill').forEach(function(b){ b.style.width = (parseInt(b.getAttribute('data-pct'),10)||0) + '%'; }); }, 120);
+
+  /* Searchable competency combobox */
+  (function(){
+    var combo = document.getElementById('sg-comp-combo');
+    if (!combo) { return; }
+    var btn = document.getElementById('sg-comp-btn');
+    var label = document.getElementById('sg-comp-label');
+    var input = document.getElementById('sg-comp-input');
+    var filter = document.getElementById('sg-comp-filter');
+    var list = document.getElementById('sg-comp-list');
+    var form = document.getElementById('sg-comp-form');
+    var opts = Array.prototype.slice.call(list.querySelectorAll('.sg-combo-opt'));
+    var active = list.querySelector('.sg-combo-opt.active') || opts[0];
+    if (active) { label.textContent = active.textContent; input.value = active.getAttribute('data-value'); }
+    function open(){ combo.classList.add('open'); filter.value=''; filterList(''); setTimeout(function(){ filter.focus(); },30); }
+    function close(){ combo.classList.remove('open'); }
+    function filterList(q){
+      q=(q||'').toLowerCase(); var shown=0;
+      opts.forEach(function(o){ var m=o.textContent.toLowerCase().indexOf(q)!==-1; o.style.display=m?'':'none'; if(m){shown++;} });
+      var empty=list.querySelector('.sg-combo-empty');
+      if(!shown){ if(!empty){ empty=document.createElement('div'); empty.className='sg-combo-empty'; empty.textContent='No competency found'; list.appendChild(empty);} }
+      else if(empty){ empty.remove(); }
     }
+    btn.addEventListener('click', function(e){ e.stopPropagation(); combo.classList.contains('open')?close():open(); });
+    filter.addEventListener('input', function(){ filterList(this.value); });
+    filter.addEventListener('click', function(e){ e.stopPropagation(); });
+    list.addEventListener('click', function(e){
+      var o=e.target.closest('.sg-combo-opt'); if(!o){ return; }
+      opts.forEach(function(x){ x.classList.remove('active'); }); o.classList.add('active');
+      input.value=o.getAttribute('data-value'); label.textContent=o.textContent; close();
+      if(form){ form.submit(); }
+    });
+    document.addEventListener('click', function(e){ if(!combo.contains(e.target)){ close(); } });
+    document.addEventListener('keydown', function(e){ if(e.key==='Escape'){ close(); } });
+  })();
+
+  /* Member card expand/collapse */
+  root.addEventListener('click', function(e){
+    var head = e.target.closest('.sg-mcard-head'); if (!head) { return; }
+    var card = head.closest('.sg-mcard'); if (card && card.querySelector('.sg-mcard-body')) { card.classList.toggle('open'); }
   });
 
-  // ── Close modal — backdrop click ─────────────────────────────────────────
-  document.addEventListener('click', function(e) {
-    var modalEl = document.getElementById('sg-drilldown-modal');
-    if (e.target === modalEl) {
-      hideModal(modalEl);
+  /* Member search + pagination (6/page) */
+  var grid = document.getElementById('sg-md-grid');
+  var search = document.getElementById('sg-md-search');
+  var mdcard = root.querySelector('.sg-mdcard');
+  if (grid && mdcard) {
+    var cards = Array.prototype.slice.call(grid.querySelectorAll('.sg-member'));
+    var info = mdcard.querySelector('.sg-page-info');
+    var prevBtn = mdcard.querySelector('.sg-page-prev');
+    var nextBtn = mdcard.querySelector('.sg-page-next');
+    var PAGE_SIZE = 6, page = 1;
+    function matches(c){ var q=(search?search.value.toLowerCase():''); return !q || (c.getAttribute('data-name')||'').toLowerCase().indexOf(q)!==-1; }
+    function render(){
+      var vis = cards.filter(matches);
+      var totalPages = Math.max(1, Math.ceil(vis.length/PAGE_SIZE));
+      page = Math.min(Math.max(1,page), totalPages);
+      var start = (page-1)*PAGE_SIZE;
+      cards.forEach(function(c){ c.style.display='none'; });
+      vis.slice(start,start+PAGE_SIZE).forEach(function(c){ c.style.display=''; });
+      if (info){ var from=vis.length?start+1:0; info.textContent='Showing '+from+'–'+Math.min(start+PAGE_SIZE,vis.length)+' of '+vis.length; }
+      if (prevBtn){ prevBtn.disabled = page<=1; }
+      if (nextBtn){ nextBtn.disabled = page>=totalPages; }
     }
-  });
+    if (search){ search.addEventListener('input', function(){ page=1; render(); }); }
+    if (prevBtn){ prevBtn.addEventListener('click', function(){ page--; render(); }); }
+    if (nextBtn){ nextBtn.addEventListener('click', function(){ page++; render(); }); }
+    render();
+  }
 
-  // ── Close modal — ESC key ────────────────────────────────────────────────
-  document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-      var modalEl = document.getElementById('sg-drilldown-modal');
-      hideModal(modalEl);
+  /* ── Drilldown modal (unchanged behaviour) ── */
+  function showModal(m){ if(typeof bootstrap!=='undefined'&&bootstrap.Modal){bootstrap.Modal.getOrCreateInstance(m).show();}else{m.classList.add('show');m.style.display='block';m.removeAttribute('aria-hidden');document.body.classList.add('modal-open');var b=document.createElement('div');b.className='modal-backdrop fade show';b.id='sg-modal-backdrop';document.body.appendChild(b);} }
+  function hideModal(m){ if(typeof bootstrap!=='undefined'&&bootstrap.Modal){bootstrap.Modal.getOrCreateInstance(m).hide();}else{m.classList.remove('show');m.style.display='none';m.setAttribute('aria-hidden','true');document.body.classList.remove('modal-open');var b=document.getElementById('sg-modal-backdrop');if(b){b.remove();}} }
+  function esc(s){var d=document.createElement('div');d.appendChild(document.createTextNode(s||''));return d.innerHTML;}
+
+  document.addEventListener('click', function(e){
+    var btn = e.target.closest('.sg-drilldown-btn'); if (!btn) { return; }
+    var compname = btn.getAttribute('data-compname')||'';
+    var type = btn.getAttribute('data-type')||'total';
+    var users = []; try { var b64=btn.getAttribute('data-users')||''; users = b64?JSON.parse(atob(b64)):[]; } catch(ex){ users=[]; }
+    var typeLabel = type==='competent'?'Competent':type==='non_competent'?'Needs Focus':'All';
+    document.getElementById('sg-drilldown-heading').textContent = compname+' — '+typeLabel+' ('+users.length+')';
+    var body=document.getElementById('sg-drilldown-body');
+    if(users.length===0){ body.innerHTML='<div class="text-center py-5"><i class="fa fa-users fa-3x text-muted mb-3"></i><h5>No Users Found</h5></div>'; }
+    else{
+      var rows='';
+      users.forEach(function(u,i){ var color='#6c757d'; if(u.badge_class==='success')color='#1E9E58'; if(u.badge_class==='warning')color='#F5A623'; if(u.badge_class==='danger')color='#E5484D';
+        rows+='<tr><td class="text-center">'+(i+1)+'</td><td><strong>'+esc(u.fullname)+'</strong></td><td class="text-center"><span class="sg-score">'+u.score+'%</span></td><td class="text-center"><span class="sg-badge" style="background:'+color+';">'+esc(u.status_label)+'</span></td></tr>'; });
+      body.innerHTML='<div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead><tr><th width="70">#</th><th>Employee Name</th><th width="120" class="text-center">Score</th><th width="170" class="text-center">Status</th></tr></thead><tbody id="sg-user-table">'+rows+'</tbody></table></div>';
     }
+    document.getElementById('sg-total-users').innerHTML=users.length;
+    var su=document.getElementById('sg-search-user'); su.value='';
+    su.onkeyup=function(){ var v=this.value.toLowerCase(); document.querySelectorAll('#sg-user-table tr').forEach(function(r){ r.style.display=r.innerText.toLowerCase().includes(v)?'':'none'; }); };
+    showModal(document.getElementById('sg-drilldown-modal'));
   });
-
-  // ── Member row expand/collapse ───────────────────────────────────────────
-  document.addEventListener('click', function(e) {
-    var row = e.target.closest('.sg-member-row');
-    if (!row) { return; }
-
-    var uid     = row.getAttribute('data-userid');
-    var compRow = document.querySelector('.sg-member-comps[data-userid="' + uid + '"]');
-    var chevron = row.querySelector('.sg-member-chevron');
-
-    if (compRow) {
-      var hidden = compRow.classList.contains('d-none');
-      compRow.classList.toggle('d-none', !hidden);
-      if (chevron) {
-        chevron.style.transform = hidden ? 'rotate(90deg)' : 'rotate(0deg)';
-      }
-    }
-  });
-
+  document.addEventListener('click', function(e){ if(e.target.closest('[data-dismiss="modal"], [data-bs-dismiss="modal"]')){ hideModal(document.getElementById('sg-drilldown-modal')); } });
+  document.addEventListener('click', function(e){ var m=document.getElementById('sg-drilldown-modal'); if(e.target===m){ hideModal(m); } });
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape'){ hideModal(document.getElementById('sg-drilldown-modal')); } });
 })();
 </script>

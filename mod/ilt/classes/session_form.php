@@ -185,40 +185,15 @@ class mod_ilt_session_form extends moodleform {
         //instructor alert box
         $mform->addElement('html', '<div class="alert alert-danger col-sm-12" style="display:none;font-size:20px;"></div>');        
         //getting instructor 
-            $sql = "SELECT u.id, u.username, u.firstname , u.lastname ,u.email
-                FROM mdl_course c 
-                INNER JOIN mdl_context cx ON c.id = cx.instanceid 
-                INNER JOIN mdl_role_assignments ra ON cx.id = ra.contextid AND ra.roleid = '3' 
-                INNER JOIN mdl_user u ON ra.userid = u.id WHERE cx.contextlevel = '50' AND c.id= $courseid";
-               $availableusers = $DB->get_records_sql($sql);
-        $options = array();
-        if(!empty($availableusers))
-        {
-            foreach($availableusers as $sessioninstructor)
-            {
-                $key = $sessioninstructor->id;
-                $value =$sessioninstructor->firstname .' '. $sessioninstructor->lastname .' ['. $sessioninstructor->email.']';
-                $options[$key] = $value;
-            }
-            $select = $mform->addElement('select', 'sessioninstructor', get_string('sessioninstructorsform','ilt'), $options);
-            //$mform->addRule('sessioninstructor', get_string('sessioninstructorsform', 'ilt'), 'required', null);
-            $select->setMultiple(true);
-            if(!empty($instructor))
-                $mform->getElement('sessioninstructor')->setSelected($instructor);
-        }
-        else
-        {
-           $options[] = get_string('sessioninstructornone', 'ilt');
-           //if need link to redirect enroll user page then use below commented code
-//           $mform->addElement('html', '<a href="'.$CFG->wwwroot.'/user/index.php?id='.$COURSE->id.'">');
-//                   $select = $mform->addElement('select', 'sessioninstructor', get_string('sessioninstructorsform','ilt'), $options);
-//           $mform->addElement('html', '</a>');            
-           $select = $mform->addElement('select', 'sessioninstructor', get_string('sessioninstructorsform','ilt'), $options);
-           $mform->disabledIf('sessioninstructor','sessioninstructor'); 
-           //$mform->addRule('sessioninstructor', get_string('sessioninstructorsform', 'ilt'), 'required', null);
-           $select->setMultiple(true);
-        }
-        
+        // Instructor Details: Instructor Type (Internal / External) and the instructor(s) of this session.
+        // Internal = course teachers + internal_trainer = yes (enrolled as Non-editing teacher on save when needed);
+        // External = Trainer Directory of local_businessintelligence (mapped only).
+        $currentsession = $s ? $DB->get_record('ilt_sessions', ['id' => $s]) : null;
+        [$instructortype, $instructorids] = \mod_ilt\local\trainer_picker::current($currentsession, 'instructor', 'extinstructors');
+        \mod_ilt\local\trainer_picker::add_elements($mform, (int)$courseid, $instructortype, $instructorids, 'sessioninstructortype',
+            'sessioninstructor');
+
+
         //location alert box
         $mform->addElement('html', '<div class="alert alert-success col-sm-12" style="display:none;font-size:20px;">Already Booked Location</div>');
         
@@ -289,6 +264,14 @@ class mod_ilt_session_form extends moodleform {
         //
         $mform->addElement('checkbox', 'allowoverbook', get_string('allowoverbook', 'ilt'));
         $mform->addHelpButton('allowoverbook', 'allowoverbook', 'ilt');
+
+        // QR based attendance: creates one session in the course Attendance activity, named like this session.
+        $mform->addElement('selectyesno', 'qrattendance', get_string('qrattendance', 'ilt'));
+        $mform->addHelpButton('qrattendance', 'qrattendance', 'ilt');
+        $mform->setDefault('qrattendance', (int)($currentsession->qrattendance ?? 0));
+        if (!\mod_ilt\local\attendance_sync::available()) {
+            $mform->addElement('static', 'qrattendancenote', '', get_string('qrattendance_noplugin', 'ilt'));
+        }
         
         //getting resource  
         if($s)

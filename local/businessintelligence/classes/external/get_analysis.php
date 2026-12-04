@@ -60,13 +60,15 @@ class get_analysis extends external_api {
      * @param string $branch
      * @param string $manager
      * @param int $competency
+     * @param string $from
+     * @param string $to
      * @return array
      */
     public static function execute($report, $mode = 'page', $path = '[]', $popup = '', $key = '',
             $range = filters::DEFAULT_RANGE, $department = '', $designation = '', $branch = '', $manager = '',
-            $competency = 0): array {
+            $competency = 0, $from = '', $to = ''): array {
         $params = self::validate_parameters(self::execute_parameters(), compact('report', 'mode', 'path', 'popup', 'key',
-            'range', 'department', 'designation', 'branch', 'manager', 'competency'));
+            'range', 'department', 'designation', 'branch', 'manager', 'competency', 'from', 'to'));
         $context = \context_system::instance();
         self::validate_context($context);
         require_capability('local/businessintelligence:view', $context);

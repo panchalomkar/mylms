@@ -219,7 +219,7 @@ foreach ($tabdefs as $k => $icon) {
 }
 $donekey = optional_param('done', '', PARAM_ALPHA);
 if (isset($done[$donekey])) {
-    $ctx['success'] = get_string($done[$donekey], $p, s(optional_param('name', '', PARAM_TEXT)));
+    $ctx['success'] = get_string($done[$donekey], $p, html_entity_decode(optional_param('name', '', PARAM_TEXT), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 }
 if ($result !== null) {
     $ctx['result'] = [
@@ -471,7 +471,7 @@ if ($tab === 'kpi') {
                                           MAX(period) AS top, MAX(unit) AS unit, MAX(direction) AS direction,
                                           MAX(source) AS source
                                      FROM {local_bi_kpi_value} GROUP BY kpi ORDER BY kpi") as $r) {
-        $ctx['kpis'][] = ['kpi' => format_string($r->kpi), 'raw' => $r->kpi, 'rows' => (int)$r->n, 'users' => (int)$r->users,
+        $ctx['kpis'][] = ['kpi' => \local_businessintelligence\local\source::plain($r->kpi), 'raw' => $r->kpi, 'rows' => (int)$r->n, 'users' => (int)$r->users,
             'range' => $r->fromp . ' → ' . $r->top, 'unit' => $r->unit ?: '—', 'source' => $r->source ?: '—',
             'direction' => get_string('td_dir_' . ($r->direction === 'lower' ? 'lower' : 'higher'), $p),
             'search' => core_text::strtolower($r->kpi . ' ' . $r->source)];

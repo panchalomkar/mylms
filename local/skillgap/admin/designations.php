@@ -112,6 +112,13 @@ if ($action && confirm_sesskey()) {
 $depts     = $DB->get_records('local_skillgap_dept', null, 'name ASC', 'id,name');
 $dept_opts = [['id' => '', 'name' => '-- Select Department --', 'selected' => !$deptid]];
 foreach ($depts as $d) {
+    $user_count = $DB->count_records_sql(
+        "SELECT COUNT(*) FROM {user} WHERE department = ? AND deleted = 0 AND suspended = 0",
+        [$d->name]
+    );
+    if ($user_count === 0 && $d->id != $deptid) {
+        continue; // Skip stale departments with no matching users (unless it's the currently selected one).
+    }
     $dept_opts[] = ['id' => $d->id, 'name' => $d->name, 'selected' => ($d->id == $deptid)];
 }
 

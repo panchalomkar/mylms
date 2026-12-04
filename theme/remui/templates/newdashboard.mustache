@@ -405,5 +405,190 @@ document.addEventListener("DOMContentLoaded", () => {
   typeEffect();
 });
 </script>
+<style>
+.stat_course_due .legend .legend-item span.rc-lg-label{font-size:13px !important;width:auto !important;display:inline !important;color:#6b7280 !important;font-weight:400 !important;}
+.stat_course_due .legend .legend-item span.rc-lg-num{font-size:15px !important;width:auto !important;display:inline !important;color:#0b2540 !important;font-weight:700 !important;}
+.stat_course_due .legend .legend-item span.rc-dot{width:8px !important;height:8px !important;flex:0 0 8px;display:inline-block !important;font-size:0 !important;}
+</style>
+<script>
+/* Dashboard block headers: title + subtitle + info icon (Timeline, Recently accessed, Learning path). */
+(function() {
+  var SUBS = {
+    'timeline': 'Upcoming meetings and activities that need your attention.',
+    'recentaccesscourses': 'The courses you opened most recently.',
+    'recentlyaccessedcourses': 'The courses you opened most recently.',
+    'learningpathview': 'Your learning paths and the progress you have made.'
+  };
+  var TIPS = {
+    'timeline': 'Virtual sessions scheduled for your enrolled courses.',
+    'recentaccesscourses': 'Your seven most recently opened courses.',
+    'recentlyaccessedcourses': 'Your seven most recently opened courses.',
+    'learningpathview': 'Your learning paths and the progress you have made.',
+    'course stats': 'Breakdown of all assigned courses by progress status.',
+    'course due': 'Only courses with an upcoming due date are listed here.',
+    'myoverview': 'Filter by status, switch views, and star courses to find them quickly.'
+  };
+  var INFO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+             '<circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>';
+  var run = function() {
+    Object.keys(SUBS).forEach(function(key) {
+      document.querySelectorAll('#page-my-index section[data-block="' + key + '"]').forEach(function(section) {
+        var h = section.querySelector('.block-header-wrapper .block-header');
+        if (!h || h.dataset.rcDone) {
+          return;
+        }
+        h.dataset.rcDone = '1';
+        var title = '';
+        Array.prototype.slice.call(h.childNodes).forEach(function(n) {
+          if (n.nodeType === 3 && n.textContent.trim()) {
+            title += n.textContent.trim();
+            h.removeChild(n);
+          }
+        });
+        var wrap = document.createElement('span');
+        wrap.className = 'rc-bh-text';
+        var t = document.createElement('span');
+        t.className = 'rc-bh-title';
+        t.textContent = title;
+        var s = document.createElement('span');
+        s.className = 'rc-bh-sub';
+        s.textContent = SUBS[key];
+        wrap.appendChild(t);
+        wrap.appendChild(s);
+        h.appendChild(wrap);
+        var info = document.createElement('span');
+        info.className = 'rc-bh-info';
+        info.title = TIPS[key] || SUBS[key];
+        info.setAttribute('aria-label', info.title);
+        info.innerHTML = INFO;
+        h.parentNode.appendChild(info);
+      });
+    });
+  };
+  // ---- Course Stats + Course Due cards ----
+  var CARD_SUBS = {
+    'course stats': 'Where your assigned courses stand right now.',
+    'course due': 'Courses approaching their due dates.'
+  };
+  var DONUT = {'0': '#94a3b8', '1': '#f29b0b', '2': '#0b3556'}; // Not started, In progress, Completed.
+  var paintDonut = function(cst) {
+    // Set colours on the Highcharts points themselves so hover in/out keeps them.
+    var chart = null;
+    if (window.Highcharts && Highcharts.charts) {
+      Highcharts.charts.forEach(function(ch) {
+        if (ch && ch.renderTo && cst.contains(ch.renderTo)) {
+          chart = ch;
+        }
+      });
+    }
+    if (chart && chart.series[0]) {
+      chart.series[0].points.forEach(function(pt, i) {
+        var col = DONUT[String(i)];
+        if (!col) {
+          return;
+        }
+        pt.color = col;
+        pt.options.color = col;
+        if (pt.graphic) {
+          pt.graphic.attr({fill: col});
+        }
+      });
+      return;
+    }
+    Object.keys(DONUT).forEach(function(i) {
+      var p = cst.querySelector('path.highcharts-point.highcharts-color-' + i);
+      if (p) {
+        p.setAttribute('fill', DONUT[i]);
+      }
+    });
+  };
+  var runCards = function() {
+    document.querySelectorAll('.stat_course_due > .card.block-header-wrapper-1').forEach(function(card) {
+      if (card.dataset.rcDone) {
+        return;
+      }
+      card.dataset.rcDone = '1';
+      var h = card.querySelector('h3.block-header');
+      if (h) {
+        var icon = h.querySelector('svg');
+        var title = h.textContent.replace(/\s+/g, ' ').trim();
+        h.classList.remove('text-light');
+        h.innerHTML = '';
+        if (icon) {
+          h.appendChild(icon);
+        }
+        var sub = CARD_SUBS[title.toLowerCase()] || '';
+        var wrap = document.createElement('span');
+        wrap.className = 'rc-bh-text';
+        wrap.innerHTML = '<span class="rc-bh-title"></span><span class="rc-bh-sub"></span>';
+        wrap.firstChild.textContent = title;
+        wrap.lastChild.textContent = sub;
+        h.appendChild(wrap);
+        var info = document.createElement('span');
+        info.className = 'rc-bh-info';
+        info.title = TIPS[title.toLowerCase()] || sub;
+        info.setAttribute('aria-label', info.title);
+        info.innerHTML = INFO;
+        h.appendChild(info);
+      }
+
+      // Course Stats: legend rows + donut centre total + colours.
+      var total = 0;
+      card.querySelectorAll('.legend .legend-item').forEach(function(item) {
+        var numEl = item.querySelector('span');
+        var num = numEl ? numEl.textContent.trim() : '0';
+        var label = item.textContent.replace(num, '').replace(/\s+/g, ' ').trim();
+        total += parseInt(num, 10) || 0;
+        item.innerHTML = '<span class="rc-dot"></span><span class="rc-lg-label"></span><span class="rc-lg-num"></span>';
+        item.children[1].textContent = label;
+        item.children[2].textContent = num;
+      });
+      var cst = card.querySelector('.cst');
+      if (cst) {
+        var c = document.createElement('div');
+        c.className = 'rc-donut-center';
+        c.innerHTML = '<b>' + total + '</b><span>Courses</span>';
+        cst.appendChild(c);
+        paintDonut(cst);
+        // Highcharts may draw slightly later / redraw on resize: repaint.
+        setTimeout(function() { paintDonut(cst); }, 300);
+        window.addEventListener('resize', function() { setTimeout(function() { paintDonut(cst); }, 200); });
+      }
+
+      // Course Due: coloured % text + footer count.
+      var list = card.querySelector('.course-list');
+      if (list) {
+        list.querySelectorAll(':scope > .course-row .progress-label').forEach(function(l) {
+          l.style.color = l.style.backgroundColor || '#0b2540';
+        });
+        var rows = list.querySelectorAll(':scope > .course-row').length;
+        var more = list.querySelector(':scope > .view-more-container');
+        if (more && !more.querySelector('.rc-due-count')) {
+          var cnt = document.createElement('span');
+          cnt.className = 'rc-due-count';
+          cnt.textContent = rows + (rows === 1 ? ' course due' : ' courses due');
+          more.insertBefore(cnt, more.firstChild);
+        }
+      }
+    });
+  };
+  var runOverview = function() {
+    document.querySelectorAll('.block-myoverview .rc-head-info').forEach(function(i) {
+      i.title = TIPS.myoverview;
+      i.setAttribute('aria-label', TIPS.myoverview);
+    });
+  };
+  var runAll = function() {
+    run();
+    runCards();
+    runOverview();
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', runAll);
+  } else {
+    runAll();
+  }
+})();
+</script>
 {{> theme_remui/common_end}}
 

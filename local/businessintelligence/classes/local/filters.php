@@ -25,7 +25,7 @@ namespace local_businessintelligence\local;
  */
 class filters {
     /** Allowed date ranges. */
-    const RANGES = ['30d', '3m', '6m', '12m', 'ytd', 'all'];
+    const RANGES = ['30d', '3m', '6m', '12m', 'ytd', 'all', 'custom'];
 
     /** Default date range. */
     const DEFAULT_RANGE = '6m';
@@ -44,6 +44,10 @@ class filters {
     public $competency = 0;
     /** @var int reference "now" */
     public $now;
+    /** @var string custom range start (Y-m-d, user timezone); only used when range = custom */
+    public $from = '';
+    /** @var string custom range end (Y-m-d, user timezone); only used when range = custom */
+    public $to = '';
 
     /**
      * Build from raw (already PARAM-cleaned) values.
@@ -56,6 +60,25 @@ class filters {
         $f->now = time();
         $range = (string)($a['range'] ?? self::DEFAULT_RANGE);
         $f->range = in_array($range, self::RANGES, true) ? $range : self::DEFAULT_RANGE;
+        if ($f->range === 'custom') {
+            $from = self::clean_date($a['from'] ?? '');
+            $to = self::clean_date($a['to'] ?? '');
+            if ($from === '' || $to === '') {
+                $f->range = self::DEFAULT_RANGE;
+            } else {
+                if ($from > $to) {
+                    [$from, $to] = [$to, $from];
+                }
+                $f->from = $from;
+                $f->to = $to;
+                if ($f->custom_start() > $f->now) {
+                    // A period that starts in the future has no data: fall back to the default range.
+                    $f->range = self::DEFAULT_RANGE;
+                    $f->from = '';
+                    $f->to = '';
+                }
+            }
+        }
         $f->department = trim((string)($a['department'] ?? ''));
         $f->designation = trim((string)($a['designation'] ?? ''));
         $f->branch = trim((string)($a['branch'] ?? ''));
@@ -77,7 +100,44 @@ class filters {
             'branch'      => optional_param('branch', '', PARAM_TEXT),
             'manager'     => optional_param('manager', '', PARAM_TEXT),
             'competency'  => optional_param('competency', 0, PARAM_INT),
+            'from'        => optional_param('from', '', PARAM_TEXT),
+            'to'          => optional_param('to', '', PARAM_TEXT),
         ]);
+    }
+
+    /**
+     * Validate a Y-m-d date string.
+     *
+     * @param mixed $v
+     * @return string the date or '' when invalid
+     */
+    public static function clean_date($v): string {
+        $v = trim((string)$v);
+        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])
+                || (int)$m[1] < 1970) {
+            return '';
+        }
+        return $v;
+    }
+
+    /**
+     * Start of the custom range (00:00:00 of the first day, user timezone).
+     *
+     * @return int
+     */
+    protected function custom_start(): int {
+        [$y, $m, $d] = array_map('intval', explode('-', $this->from));
+        return make_timestamp($y, $m, $d, 0, 0, 0);
+    }
+
+    /**
+     * End of the custom range (23:59:59 of the last day, never later than now).
+     *
+     * @return int
+     */
+    protected function custom_end(): int {
+        [$y, $m, $d] = array_map('intval', explode('-', $this->to));
+        return min(make_timestamp($y, $m, $d, 23, 59, 59), $this->now);
     }
 
     /**
@@ -93,6 +153,8 @@ class filters {
             'branch'      => $this->branch,
             'manager'     => $this->manager,
             'competency'  => $this->competency,
+            'from'        => $this->range === 'custom' ? $this->from : '',
+            'to'          => $this->range === 'custom' ? $this->to : '',
         ];
     }
 
@@ -157,6 +219,8 @@ class filters {
                 return strtotime('-12 months', $now);
             case 'ytd':
                 return make_timestamp((int)userdate($now, '%Y'), 1, 1);
+            case 'custom':
+                return $this->custom_start();
             default:
                 return 0;
         }
@@ -168,6 +232,9 @@ class filters {
      * @return int[]
      */
     public function window(): array {
+        if ($this->range === 'custom') {
+            return [$this->custom_start(), $this->custom_end()];
+        }
         return [$this->start(), $this->now];
     }
 
@@ -181,7 +248,7 @@ class filters {
         if ($s <= 0) {
             return null;
         }
-        $len = $this->now - $s;
+        $len = $this->window()[1] - $s;
         return [$s - $len, $s - 1];
     }
 
@@ -193,6 +260,9 @@ class filters {
     public function buckets(): array {
         $now = $this->now;
         $buckets = [];
+        if ($this->range === 'custom') {
+            return $this->custom_buckets();
+        }
         if ($this->range === '30d') {
             // Six 5-day buckets.
             $start = $now - 30 * DAYSECS;
@@ -222,6 +292,54 @@ class filters {
             $bs = make_timestamp($yy, $mm, 1);
             $be = ($i === 0) ? $now : strtotime('+1 month', $bs) - 1;
             $buckets[] = ['start' => $bs, 'end' => $be, 'label' => \core_text::substr(userdate($bs, '%b'), 0, 3)];
+        }
+        return $buckets;
+    }
+
+    /**
+     * Buckets for a custom range: equal day slices for short periods, calendar months for longer ones.
+     *
+     * @return array
+     */
+    protected function custom_buckets(): array {
+        [$s, $e] = $this->window();
+        $days = max(1, (int)ceil(($e - $s + 1) / DAYSECS));
+        $buckets = [];
+        if ($days <= 45) {
+            $n = min(6, max(2, $days));
+            $step = ($e - $s + 1) / $n;
+            for ($i = 0; $i < $n; $i++) {
+                $bs = (int)round($s + $i * $step);
+                $be = ($i === $n - 1) ? $e : (int)round($s + ($i + 1) * $step) - 1;
+                $buckets[] = ['start' => $bs, 'end' => $be, 'label' => userdate($be, '%d %b')];
+            }
+            return $buckets;
+        }
+        $multiyear = userdate($s, '%Y') !== userdate($e, '%Y');
+        $y = (int)userdate($s, '%Y');
+        $m = (int)userdate($s, '%m');
+        $ey = (int)userdate($e, '%Y');
+        $em = (int)userdate($e, '%m');
+        $months = ($ey - $y) * 12 + ($em - $m) + 1;
+        $stepm = $months > 24 ? (int)ceil($months / 12) : 1;
+        for ($i = 0; $i < $months; $i += $stepm) {
+            $mm = $m + $i;
+            $yy = $y;
+            while ($mm > 12) {
+                $mm -= 12;
+                $yy++;
+            }
+            $bs = max($s, make_timestamp($yy, $mm, 1));
+            $be = min($e, strtotime('+' . $stepm . ' month', make_timestamp($yy, $mm, 1)) - 1);
+            $label = userdate($bs, $multiyear ? '%b %y' : '%b');
+            $buckets[] = ['start' => $bs, 'end' => $be, 'label' => $label];
+        }
+        if (count($buckets) < 2) {
+            $mid = (int)(($s + $e) / 2);
+            $buckets = [
+                ['start' => $s, 'end' => $mid, 'label' => userdate($mid, '%d %b')],
+                ['start' => $mid + 1, 'end' => $e, 'label' => userdate($e, '%d %b')],
+            ];
         }
         return $buckets;
     }

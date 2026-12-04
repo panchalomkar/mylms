@@ -1,184 +1,451 @@
-{{!
-    This file is part of Moodle - http://moodle.org/
 
-    Moodle is free software: you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation, either version 3 of the License, or
-    (at your option) any later version.
-
-    Moodle is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License
-    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
-
-    Edwiser RemUI
-    @package theme_remui
-    @copyright (c) 2023 WisdmLabs (https://wisdmlabs.com/)
-    @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
-}}
-{{!
-    @template block_myoverview/main
-
-    This template renders the main content area for the myoverview block.
-
-    Example context (json):
-    {}
-}}
 <style>
-.block_myoverview .card-text.content.block-content-area {
-        padding: 24px !important;
-    background: #fff;
-    border-radius: 12px;
+.block-myoverview #sortingdropdown{display: none !important;}
+/* ================= Course Overview — design tokens ================= */
+.block_myoverview{
+    --rc-navy:#0b3556; --rc-navy-2:#0f4470; --rc-orange:#f29b0b; --rc-orange-soft:#fff3df;
+    --rc-red:#dc2626; --rc-ink:#0b2540; --rc-muted:#6b7280; --rc-line:#e5e7eb; --rc-track:#e8ebf0;
+    --rc-bg:#fff; --rc-radius:10px; --rc-shadow:0 1px 2px rgba(16,24,40,.05);
+    --rc-shadow-h:0 12px 24px -10px rgba(11,53,86,.28);
 }
-.block_myoverview .dashboard-card {
-    padding: 0px !important;
-    box-shadow: 0px 9px 7px -4px grey;
-    border-radius: 15px;
-}
-.block_myoverview .dashboard-card .edw-course-img-wrapper.dashboard-card-img {
-    height: 127px;
-    border-radius: unset;
-}
-.block .block-cards .course-info-container {
-    padding: 11px !important;
-}
+.block_myoverview h5.card-title{display:none !important;}
+/* Hide RemUI dark block header — our own white header (.rc-head) replaces it. */
+section.block_myoverview .block-header-wrapper{display:none !important;}
+section.block_myoverview,section.block_myoverview .block-body-wrapper{background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important;}
+.block_myoverview .card-text.content.block-content-area{padding:20px 22px !important;background:var(--rc-bg) !important;border:1px solid var(--rc-line) !important;
+    border-radius:14px !important;box-shadow:0 1px 3px rgba(16,24,40,.06) !important;filter:none !important;}
+.block-myoverview{color:var(--rc-ink);font-family:inherit;}
+.block-myoverview svg.rc-i{width:15px;height:15px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+/* Core/RemUI read data-* from e.target: clicks must land on the link itself, never on the icon/label inside. */
+.block-myoverview [data-filter] *,.block-myoverview [data-display-option] *,.block-myoverview [data-action="rc-recommended"] *{pointer-events:none;}
 
-.block-myoverview{
-.fourmenu li.nav-item{
-   // background:#003152;
-   border-radius: 6px 6px 0 0;
-        overflow: hidden;
-    width: 110px;
-    display: flex;
-    text-align: center;
-    justify-content: center;
+/* ---------- Header ---------- */
+.block-myoverview .rc-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px;}
+.block-myoverview .rc-head-ico{width:32px;height:32px;border-radius:8px;background:var(--rc-orange-soft);color:var(--rc-orange);display:flex;align-items:center;justify-content:center;}
+.block-myoverview .rc-head h3{font-size:15px;font-weight:600;margin:0;line-height:1.3;color:var(--rc-ink);}
+.block-myoverview .rc-head p{font-size:12.5px;margin:2px 0 0;color:var(--rc-muted);}
+.block-myoverview .rc-head-info{margin-left:auto;color:#9ca3af;cursor:help;display:flex;}
 
-    a.nav-link.active::before {
-     display: none;
-    }
+/* ---------- Toolbar ---------- */
+.block-myoverview [data-region="filter"]{margin-bottom:16px !important;}
+.block-myoverview [data-region="filter"] .nav-grouping-selector{border-bottom:none !important;display:block !important;margin:0 !important;}
+.block-myoverview .rc-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:nowrap;margin-bottom:12px;}
+.block-myoverview .rc-left{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-width:0;}
+.block-myoverview .rc-right{display:flex;align-items:center;gap:10px;flex:0 0 auto;flex-wrap:nowrap;}
+.block-myoverview .nav-grouping-selector ul.rc-seg{display:flex;flex-wrap:nowrap;align-items:center;gap:2px;height:38px;margin:0 !important;padding:3px !important;list-style:none;
+    border:1px solid var(--rc-line) !important;border-radius:9px !important;background:#fff;width:auto !important;max-width:none;flex:0 0 auto;overflow:visible;}
+.block-myoverview .nav-grouping-selector ul.rc-seg li.nav-item{flex:0 0 auto !important;width:auto !important;min-width:0 !important;height:100%;margin:0 !important;
+    background:transparent !important;border:0 !important;border-radius:0 !important;overflow:visible !important;display:flex;}
+.block-myoverview .nav-grouping-selector ul.rc-seg li.nav-item a.nav-link{display:flex !important;align-items:center;gap:6px;width:auto !important;min-width:0 !important;height:100%;
+    padding:0 12px !important;margin:0 !important;font-size:13px;font-weight:500;line-height:1;text-transform:none;letter-spacing:normal;white-space:nowrap;
+    color:var(--rc-muted) !important;background:transparent !important;border:0 !important;border-radius:6px !important;transition:background .2s,color .2s;}
+.block-myoverview .nav-grouping-selector ul.rc-seg li.nav-item a.nav-link:hover{background:#f3f5f8 !important;color:var(--rc-ink) !important;}
+.block-myoverview .nav-grouping-selector ul.rc-seg li.nav-item a.nav-link::before,
+.block-myoverview .nav-grouping-selector ul.rc-seg li.nav-item a.nav-link::after{display:none !important;content:none !important;}
+.block-myoverview .nav-grouping-selector ul.rc-seg li.nav-item a.nav-link[aria-current="true"]{background:var(--rc-navy) !important;color:#fff !important;font-weight:600;}
+.block-myoverview.rc-mode .nav-grouping-selector ul.rc-seg li.nav-item a.nav-link[aria-current="true"]{background:transparent !important;color:var(--rc-muted) !important;font-weight:500;}
+.block-myoverview .rc-reco-btn{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 16px;font-size:13px;font-weight:600;line-height:1;white-space:nowrap;
+    border-radius:9px;border:1px solid var(--rc-orange);background:#fff;color:var(--rc-orange);cursor:pointer;transition:all .2s;font-family:inherit;}
+.block-myoverview .rc-reco-btn:hover{background:var(--rc-orange-soft);}
+.block-myoverview .rc-reco-btn[aria-pressed="true"]{background:var(--rc-orange);color:#fff;box-shadow:0 6px 14px -6px rgba(242,155,11,.7);}
+.block-myoverview .rc-reco-btn[aria-pressed="true"] .rc-i{animation:rcTwinkle 1.8s ease-in-out infinite;}
+@keyframes rcTwinkle{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.18) rotate(12deg)}}
 
-    a.nav-link{
-      color:white !important;
-    }
-    [aria-current="true"]::after {
-      display: none !important;
-   
-   }
-}
-}
-   
+/* Sort */
+.block-myoverview #sortingdropdown{align-items:center;gap:8px;height:36px;padding:0 12px !important;font-family:inherit !important;
+    font-size:13px !important;font-weight:500;text-transform:none !important;letter-spacing:normal !important;color:var(--rc-ink) !important;
+    background:#fff !important;border:1px solid var(--rc-line) !important;border-radius:9px !important;box-shadow:none !important;}
+.block-myoverview #sortingdropdown::after{display:none !important;}
+.block-myoverview #sortingdropdown .rc-chev{width:14px;height:14px;color:var(--rc-muted);}
+.block-myoverview .rc-right .dropdown-menu{border-radius:9px;border:1px solid var(--rc-line);box-shadow:0 10px 24px -12px rgba(0,0,0,.25);font-size:13px;}
+.block-myoverview .rc-right .dropdown-menu .dropdown-item{text-transform:none;}
 
-.nav-display-selector  a{
-      padding-top: 5px !important;
-    }
-.nav-display-selector
-ul{ gap:1px !important;
-border-radius: 10px;
-    overflow: hidden;
-    text-align: center;
- li.nav-item{
-   // background:#003152;
-    width: 35px;
-    display: flex;
-    text-align: center;
-    justify-content: center;
-    a.nav-link.active::before {
-     display: none;
-    }
-
-    a.nav-link{
-      color:white !important;
-      padding-top: 5px;
-    }
-    [aria-current="true"]::after {
-      display: none !important;
-   
-   }}
-
-    .nav-link[aria-current="true"] {
- width: 190px;
-    display: flex;
-    text-align: center;
-    justify-content: center;
-   6// background-color: #ec9707;
-    //color: #fff !important;
-    border-radius: 6px 6px 0 0;
-    padding-top:0px !important;
-}
-}
-
-.course-info-container .view-course-btn{
-   width: 100%;
-
+/* Display selector (beats core.scss ".nav-display-selector ul li.nav-item a.nav-link" white text) */
+.block-myoverview .nav-display-selector ul.nav{display:flex;flex-wrap:nowrap;align-items:center;gap:2px !important;height:36px;padding:3px !important;margin:0 !important;
+    border:1px solid var(--rc-line) !important;border-radius:9px !important;background:#fff;overflow:visible !important;}
+.block-myoverview .nav-display-selector ul.nav li.nav-item{flex:0 0 auto !important;width:auto !important;height:100%;margin:0 !important;background:transparent !important;border:0 !important;display:flex;}
+.block-myoverview .nav-display-selector ul.nav li.nav-item a.nav-link{display:flex !important;align-items:center;justify-content:center;width:30px !important;height:100%;
+    padding:0 !important;border:0 !important;border-radius:6px !important;color:var(--rc-muted) !important;background:transparent !important;}
+.block-myoverview .nav-display-selector ul.nav li.nav-item a.nav-link:hover{background:#f3f5f8 !important;color:var(--rc-ink) !important;}
+.block-myoverview .nav-display-selector ul.nav li.nav-item a.nav-link::before,
+.block-myoverview .nav-display-selector ul.nav li.nav-item a.nav-link::after{display:none !important;content:none !important;}
+.block-myoverview .nav-display-selector ul.nav li.nav-item a.nav-link[aria-current="true"]{background:var(--rc-orange) !important;color:#fff !important;}
+.block-myoverview .nav-display-selector .rc-dsp{display:none;}
+.block-myoverview .nav-display-selector a[data-value="card"] .rc-dsp-card,
+.block-myoverview .nav-display-selector a[data-value="list"] .rc-dsp-list,
+.block-myoverview .nav-display-selector a[data-value="summary"] .rc-dsp-summary{display:block;}
+.block-myoverview [data-region="filter"] .seeallmycourses{display:none !important;}
+@media (max-width:1199px){
+    .block-myoverview .rc-toolbar,.block-myoverview .rc-left{flex-wrap:wrap;}
+    .block-myoverview .nav-grouping-selector ul.rc-seg{height:auto;flex-wrap:wrap;}
+    .block-myoverview .nav-grouping-selector ul.rc-seg li.nav-item{height:32px;}
 }
 
+/* Search */
+.block-myoverview .nav-search-sort-selector{width:100%;max-width:330px;}
+.block-myoverview .rc-search{position:relative;width:100%;}
+.block-myoverview .rc-search .rc-i{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--rc-muted);pointer-events:none;}
+.block-myoverview .rc-search input.form-control{height:38px;padding-left:36px !important;padding-right:34px;font-size:13.5px;border:1px solid var(--rc-line);border-radius:9px !important;box-shadow:none;background:#fff;}
+.block-myoverview .rc-search input.form-control:focus{border-color:var(--rc-orange);box-shadow:0 0 0 3px rgba(242,155,11,.15);}
+.block-myoverview .rc-search [data-action="clearsearch"]{position:absolute;right:4px;top:50%;transform:translateY(-50%);padding:4px 6px;}
 
-.fourmenu .nav-link.active, .path-course .fourmenu .nav-item.show .nav-link {
-border: none;
-}
+/* ---------- Recommended region ---------- */
+.block-myoverview .rc-reco-region{display:none;}
+.block-myoverview.rc-mode .rc-reco-region{display:block;animation:rcFade .25s ease;}
+.block-myoverview.rc-mode .rc-core-view{display:none !important;}
+.block-myoverview .rc-banner{display:flex;align-items:center;gap:8px;padding:8px 12px;margin-bottom:16px;border-radius:8px;background:var(--rc-orange-soft);color:#7a4a00;font-size:12.5px;}
+.block-myoverview .rc-banner .rc-i{color:var(--rc-orange);}
+.block-myoverview .rc-reco-region [data-action="hide-course"],.block-myoverview .rc-reco-region [data-action="show-course"]{display:none !important;}
+@keyframes rcFade{from{opacity:0}to{opacity:1}}
 
-.block-myoverview [data-region="filter"] .nav-grouping-selector .nav {
-    gap: 5px !important;}
-.block-myoverview #sortingdropdown{padding: 4px !important;}
-/* Highlight active nav item */
-.fourmenu.nav-tabs .nav-link[aria-current="true"] {
- padding-top:5px !important;
- width: 190px;
-    display: flex;
-    text-align: center;
-    justify-content: center;
-   // background-color: #ec9707;
-   // color: #fff !important;
-    border-radius: 6px 6px 0 0;
-}
+/* ---------- Course card grid ---------- */
+.block-myoverview .rc-grid{display:grid !important;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px;margin:0 !important;flex-direction:unset;}
+.block-myoverview .rc-card{position:relative;display:flex;flex-direction:column;background:#fff;border:1px solid var(--rc-line) !important;border-radius:var(--rc-radius) !important;box-shadow:var(--rc-shadow) !important;overflow:hidden;padding:0 !important;margin:0 !important;min-width:0;
+    transition:transform .25s ease,box-shadow .25s ease;animation:rcUp .45s cubic-bezier(.2,.7,.2,1) both;}
+.block-myoverview .rc-card:hover{transform:translateY(-4px);box-shadow:var(--rc-shadow-h) !important;}
+.block-myoverview .rc-card:nth-child(2){animation-delay:.05s}.block-myoverview .rc-card:nth-child(3){animation-delay:.1s}
+.block-myoverview .rc-card:nth-child(4){animation-delay:.15s}.block-myoverview .rc-card:nth-child(5){animation-delay:.2s}
+.block-myoverview .rc-card:nth-child(6){animation-delay:.25s}.block-myoverview .rc-card:nth-child(n+7){animation-delay:.3s}
+@keyframes rcUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.block-myoverview .rc-media{position:relative;height:250px;background:linear-gradient(135deg,#0b3556,#1f5f8b);overflow:hidden;}
+.block-myoverview .rc-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s ease;}
+.block-myoverview .rc-card:hover .rc-media img{transform:scale(1.05);}
+.block-myoverview .rc-cat{position:absolute;left:8px;bottom:8px;padding:2px 7px;font-size:10.5px;font-weight:500;color:#374151;background:rgba(255,255,255,.95);border-radius:4px;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.block-myoverview .rc-srcs{position:absolute;left:8px;top:8px;display:flex;gap:4px;flex-wrap:wrap;max-width:75%;}
+.block-myoverview .rc-src{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;font-size:10.5px;font-weight:600;border-radius:4px;color:#fff;background:rgba(11,53,86,.88);backdrop-filter:blur(3px);}
+.block-myoverview .rc-src-skillgap{background:rgba(242,155,11,.95);}
+.block-myoverview .rc-src .rc-i{width:11px;height:11px;}
+.block-myoverview .rc-act{position:absolute;right:8px;top:8px;z-index:2;}
+.block-myoverview .rc-act .coursemenubtn{width:22px;height:22px;display:flex !important;align-items:center;justify-content:center;background:#fff !important;border-radius:4px !important;box-shadow:0 1px 3px rgba(0,0,0,.18);color:#374151;transition:transform .15s;}
+.block-myoverview .rc-act .coursemenubtn:hover{transform:scale(1.1);}
+.block-myoverview .rc-act .rc-i{width:14px;height:14px;}
+.block-myoverview .rc-act .rc-star .rc-i{fill:var(--rc-orange);stroke:var(--rc-orange);}
+.block-myoverview .rc-act .hidden{display:none !important;}
+.block-myoverview .rc-act .dropdown-menu{font-size:13px;border-radius:8px;}
+.block-myoverview .rc-body{display:flex;flex-direction:column;gap:6px;padding:12px 12px 12px !important;flex:1;}
+.block-myoverview .rc-title{font-size:14.5px;font-weight:600;color:var(--rc-ink) !important;line-height:1.35;text-decoration:none !important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.block-myoverview .rc-title:hover{color:var(--rc-navy-2) !important;}
+.block-myoverview .rc-teacher,.block-myoverview .rc-acts{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--rc-muted);min-height:18px;}
+.block-myoverview .rc-teacher .rc-i{width:13px;height:13px;}
+.block-myoverview .rc-prog{display:flex;align-items:center;gap:12px;margin-top:2px;}
+.block-myoverview .rc-track{flex:1;height:6px;background:var(--rc-track);border-radius:99px;overflow:hidden;}
+.block-myoverview .rc-bar{height:100%;width:0;background:var(--rc-orange);border-radius:99px;animation:rcGrow .9s cubic-bezier(.2,.7,.2,1) .15s both;transform-origin:left;}
+@keyframes rcGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.block-myoverview .rc-pct{font-size:12px;font-weight:600;color:var(--rc-orange);min-width:32px;text-align:right;}
+.block-myoverview .rc-pct.is-zero{color:var(--rc-red);}
+.block-myoverview .rc-btn{display:block;margin-top:8px;padding:7px 12px;text-align:center;font-size:13px;font-weight:600;color:#fff !important;background:var(--rc-navy);border-radius:6px;text-decoration:none !important;transition:background .2s,transform .15s;}
+.block-myoverview .rc-btn:hover{background:var(--rc-navy-2);}
+.block-myoverview .rc-btn:active{transform:scale(.98);}
+.block-myoverview .rc-hide{display:none !important;}
 
+/* ---------- Skeleton ---------- */
+.block-myoverview .rc-sk{background:linear-gradient(90deg,#eef1f5 25%,#f8fafc 37%,#eef1f5 63%);background-size:400% 100%;animation:rcShimmer 1.3s ease infinite;border-radius:6px;}
+@keyframes rcShimmer{0%{background-position:100% 50%}100%{background-position:0 50%}}
+.block-myoverview .rc-skcard{border:1px solid var(--rc-line);border-radius:var(--rc-radius);overflow:hidden;background:#fff;}
+.block-myoverview .rc-skcard .rc-sk-media{height:250px;border-radius:0;}
+.block-myoverview .rc-skcard .rc-sk-body{padding:12px;display:flex;flex-direction:column;gap:9px;}
+.block-myoverview .rc-skline{height:11px;}
+.block-myoverview .rc-skbtn{height:30px;margin-top:6px;}
+.block-myoverview .rc-sk-inline{display:inline-block;height:10px;width:90px;vertical-align:middle;}
 
-/* Default (non-active) link style */
-.fourmenu.nav-tabs .nav-link {
-    font-weight: 500;
-    padding-bottom: 5px !important;
-    transition: all 0.2s ease;
+/* ---------- Empty ---------- */
+.block-myoverview .rc-empty{text-align:center;padding:48px 16px;color:var(--rc-muted);animation:rcFade .3s ease;}
+.block-myoverview .rc-empty-ico{width:56px;height:56px;margin:0 auto 12px;border-radius:50%;background:var(--rc-orange-soft);color:var(--rc-orange);display:flex;align-items:center;justify-content:center;}
+.block-myoverview .rc-empty-ico .rc-i{width:26px;height:26px;}
+.block-myoverview .rc-empty h4{font-size:15px;font-weight:600;color:var(--rc-ink);margin:0 0 4px;}
+.block-myoverview .rc-empty p{font-size:13px;margin:0;}
+
+@media (max-width:767px){
+    .block-myoverview .rc-media,.block-myoverview .rc-skcard .rc-sk-media{height:180px;}
+    .block-myoverview .rc-toolbar{align-items:flex-start;}
 }
-.block-myoverview [data-region="filter"] .nav-grouping-selector{
-   border-bottom: none !important;
-}
-.block-myoverview [data-region="filter"] .all-filter-wrapper .nav-display-selector-wrapper .seeallmycourses {
-    display: none !important;
+@media (prefers-reduced-motion:reduce){
+    .block-myoverview *{animation:none !important;transition:none !important;}
 }
 </style>
-<div id="block-myoverview-{{uniqid}}" class="block-myoverview block-cards" data-region="myoverview" role="navigation">
+<div id="block-myoverview-{{uniqid}}" class="block-myoverview block-cards" data-region="myoverview" role="navigation"
+    data-str-acts="{{#str}} activitiescompleted, block_myoverview, {"done":"__D__","total":"__T__"} {{/str}}"
+    data-str-none="{{#str}} recommendednone, block_myoverview {{/str}}"
+    data-str-nonedesc="{{#str}} recommendednonedesc, block_myoverview {{/str}}"
+    data-str-noresults="{{#str}} noresultsfound, block_myoverview {{/str}}">
 
-    <div data-region="filter" class="d-flex flex-column p-mb-6"
+    <div class="rc-head">
+        <span class="rc-head-ico"><svg class="rc-i" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>
+        <div>
+            <h3>{{#str}} pluginrename, block_myoverview {{/str}}</h3>
+            <p>{{#str}} courseoverviewdesc, block_myoverview {{/str}}</p>
+        </div>
+        <span class="rc-head-info" title="{{#str}} recommendedinfo, block_myoverview {{/str}}">
+            <svg class="rc-i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        </span>
+    </div>
+
+    <div data-region="filter" class="d-flex flex-column"
         aria-label="{{#str}} aria:controls, block_myoverview {{/str}}">
-        <div class="nav-grouping-selector d-flex">
+        <div class="nav-grouping-selector">
             {{> block_myoverview/nav-grouping-selector }}
         </div>
-        <div class="d-flex justify-content-between align-items-center all-filter-wrapper">
-            <div class="d-flex nav-search-sort-selector align-self-start">
-                    {{> block_myoverview/nav-search-widget }}
-            </div>
-           
+        <div class="d-flex nav-search-sort-selector align-self-start">
+            {{> block_myoverview/nav-search-widget }}
         </div>
     </div>
 
-    <div class="container-fluid p-0">
+    <div class="container-fluid p-0 rc-core-view">
         {{> block_myoverview/courses-view }}
+    </div>
+
+    <div class="rc-reco-region" data-region="rc-recommended" aria-live="polite">
+        <div class="rc-banner">
+            <svg class="rc-i" viewBox="0 0 24 24"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/></svg>
+            <span>{{#str}} recommendedinfo, block_myoverview {{/str}}</span>
+        </div>
+        <div data-region="rc-reco-content"></div>
     </div>
 </div>
 {{#js}}
-require(
-[
-'jquery',
-'theme_remui/blockmyoverview',
-],
-function(
-$,
-Main
-) {
-var root = $('#block-myoverview-{{uniqid}}');
-Main.init(root,{{#cardanimationsetting}}"{{cardanimationsetting}}"{{/cardanimationsetting}}{{^cardanimationsetting}}"none"{{/cardanimationsetting}});
+require(['jquery', 'theme_remui/blockmyoverview'], function($, Main) {
+    var root = $('#block-myoverview-{{uniqid}}');
+    Main.init(root,{{#cardanimationsetting}}"{{cardanimationsetting}}"{{/cardanimationsetting}}{{^cardanimationsetting}}"none"{{/cardanimationsetting}});
+});
+
+require(['jquery', 'core/ajax', 'core/templates', 'core/notification'], function($, Ajax, Templates, Notification) {
+    var uniqid = '{{uniqid}}';
+    var root = $('#block-myoverview-' + uniqid);
+    var el = root[0];
+    if (!el || el.dataset.rcInit) {
+        return;
+    }
+    el.dataset.rcInit = '1';
+
+    var STORE = 'block_myoverview_rc_reco';
+    var btn = root.find('[data-action="rc-recommended"]');
+    var content = root.find('[data-region="rc-reco-content"]');
+    var all = null, loading = null, sortKey = null, metaCache = {};
+
+    var esc = function(s) {
+        return String(s).replace(/[&<>"']/g, function(c) {
+            return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+        });
+    };
+    var skeleton = function(n) {
+        var h = '<div class="rc-grid" aria-hidden="true">';
+        for (var i = 0; i < n; i++) {
+            h += '<div class="rc-skcard"><div class="rc-sk rc-sk-media"></div><div class="rc-sk-body">' +
+                 '<div class="rc-sk rc-skline" style="width:70%;height:14px"></div>' +
+                 '<div class="rc-sk rc-skline" style="width:40%"></div>' +
+                 '<div class="rc-sk rc-skline" style="width:55%"></div>' +
+                 '<div class="rc-sk rc-skline" style="width:100%;height:6px"></div>' +
+                 '<div class="rc-sk rc-skbtn"></div></div></div>';
+        }
+        return h + '</div>';
+    };
+    var empty = function(title, desc) {
+        return '<div class="rc-empty"><div class="rc-empty-ico"><svg class="rc-i" viewBox="0 0 24 24">' +
+            '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>' +
+            '</svg></div><h4>' + esc(title) + '</h4>' + (desc ? '<p>' + esc(desc) + '</p>' : '') + '</div>';
+    };
+    var actsText = function(d, t) {
+        return (el.dataset.strActs || '__D__ / __T__').replace('__D__', d).replace('__T__', t);
+    };
+
+    var currentSort = function() {
+        var a = root.find('[data-filter="sort"][aria-current="true"]');
+        return sortKey || (a.length ? String(a.data('value')) : 'fullname');
+    };
+    var searchTerm = function() {
+        return String(root.find('[data-action="search"]').val() || '').trim().toLowerCase();
+    };
+
+    var renderList = function() {
+        if (!all) {
+            return;
+        }
+        var term = searchTerm();
+        var list = all.filter(function(c) {
+            return !term || (c.fullname + ' ' + c.shortname).toLowerCase().indexOf(term) !== -1;
+        });
+        var key = currentSort();
+        list.sort(function(a, b) {
+            if (key.indexOf('timeaccess') !== -1) {
+                return (b.lastaccess || 0) - (a.lastaccess || 0);
+            }
+            var f = key === 'shortname' ? 'shortname' : 'fullname';
+            return String(a[f]).localeCompare(String(b[f]), undefined, {sensitivity: 'base'});
+        });
+        if (!list.length) {
+            content.html(all.length ? empty(el.dataset.strNoresults, '') : empty(el.dataset.strNone, el.dataset.strNonedesc));
+            return;
+        }
+        Templates.render('block_myoverview/view-cards', {courses: list, uniqid: uniqid})
+            .then(function(html, js) {
+                Templates.replaceNodeContents(content, html, js);
+                return null;
+            })
+            .catch(Notification.exception);
+    };
+
+    var load = function() {
+        if (all) {
+            renderList();
+            return;
+        }
+        if (loading) {
+            return;
+        }
+        content.html(skeleton(3));
+        loading = Ajax.call([{methodname: 'block_myoverview_get_recommended_courses', args: {}}])[0]
+            .then(function(res) {
+                all = res.courses || [];
+                all.forEach(function(c) {
+                    metaCache[c.id] = {teacher: c.teacher, activitydone: c.activitydone,
+                        activitytotal: c.activitytotal, progress: c.progress};
+                });
+                loading = null;
+                renderList();
+                return null;
+            })
+            .catch(function(e) {
+                loading = null;
+                content.html(empty(el.dataset.strNone, ''));
+                Notification.exception(e);
+            });
+    };
+
+    var setReco = function(on) {
+        root.toggleClass('rc-mode', on);
+        btn.attr('aria-pressed', on ? 'true' : 'false');
+        try {
+            window.localStorage.setItem(STORE, on ? '1' : '0');
+        } catch (e) {
+            // Storage unavailable — ignore.
+        }
+        if (on) {
+            load();
+        }
+    };
+
+    btn.on('click', function(e) {
+        e.preventDefault();
+        setReco(true);
+    });
+    root.on('click', '[data-filter="grouping"]', function() {
+        setReco(false);
+    });
+    root.on('click', '[data-filter="sort"]', function(e) {
+        sortKey = String($(e.currentTarget).data('value'));
+        if (root.hasClass('rc-mode')) {
+            renderList();
+        }
+    });
+    var t = null;
+    root.on('input', '[data-action="search"]', function() {
+        clearTimeout(t);
+        t = setTimeout(function() {
+            if (root.hasClass('rc-mode')) {
+                renderList();
+            }
+        }, 200);
+    });
+    root.on('click', '[data-action="clearsearch"]', function() {
+        setTimeout(function() {
+            if (root.hasClass('rc-mode')) {
+                renderList();
+            }
+        }, 0);
+    });
+    // Keep starred state in sync for cached recommended data.
+    root.on('click', '[data-action="add-favourite"],[data-action="remove-favourite"]', function(e) {
+        var id = parseInt($(e.currentTarget).data('course-id'), 10);
+        var fav = $(e.currentTarget).data('action') === 'add-favourite';
+        (all || []).forEach(function(c) {
+            if (c.id === id) {
+                c.isfavourite = fav;
+            }
+        });
+    });
+
+    // ---------- Teacher + "x / y activities completed" for core tab cards ----------
+    var applyMeta = function(card, m) {
+        var tw = card.querySelector('[data-rc="teacher-wrap"]');
+        var tn = card.querySelector('[data-rc="teacher"]');
+        var acts = card.querySelector('[data-rc="acts"]');
+        var prog = card.querySelector('[data-rc="prog"]');
+        if (tn) {
+            tn.textContent = m.teacher || '';
+        }
+        if (tw) {
+            tw.classList.toggle('rc-hide', !m.teacher);
+        }
+        if (acts) {
+            acts.textContent = m.activitytotal ? actsText(m.activitydone, m.activitytotal) : '';
+            acts.classList.toggle('rc-hide', !m.activitytotal);
+        }
+        if (prog && m.activitytotal) {
+            prog.classList.remove('rc-hide');
+            var bar = prog.querySelector('.rc-bar');
+            var pct = prog.querySelector('.rc-pct');
+            if (bar) {
+                bar.style.width = m.progress + '%';
+            }
+            if (pct) {
+                pct.textContent = m.progress + '%';
+                pct.classList.toggle('is-zero', !m.progress);
+            }
+        }
+        card.setAttribute('data-rc-meta-done', '1');
+    };
+    var pending = false;
+    var fetchMeta = function() {
+        pending = false;
+        var cards = el.querySelectorAll('.rc-core-view [data-rc-meta]:not([data-rc-meta-done])');
+        var need = [];
+        Array.prototype.forEach.call(cards, function(card) {
+            var id = parseInt(card.getAttribute('data-rc-meta'), 10);
+            if (metaCache[id]) {
+                applyMeta(card, metaCache[id]);
+            } else if (need.indexOf(id) === -1) {
+                need.push(id);
+            }
+        });
+        if (!need.length) {
+            return;
+        }
+        Ajax.call([{methodname: 'block_myoverview_get_course_meta', args: {courseids: need}}])[0]
+            .then(function(res) {
+                (res.courses || []).forEach(function(m) {
+                    metaCache[m.courseid] = m;
+                });
+                Array.prototype.forEach.call(
+                    el.querySelectorAll('.rc-core-view [data-rc-meta]:not([data-rc-meta-done])'),
+                    function(card) {
+                        var m = metaCache[parseInt(card.getAttribute('data-rc-meta'), 10)];
+                        applyMeta(card, m || {teacher: '', activitydone: 0, activitytotal: 0, progress: 0});
+                    });
+                return null;
+            })
+            .catch(function() {
+                // Non-critical: cards keep their server-rendered values.
+            });
+    };
+    if (window.MutationObserver) {
+        new MutationObserver(function() {
+            if (!pending) {
+                pending = true;
+                setTimeout(fetchMeta, 60);
+            }
+        }).observe(el.querySelector('.rc-core-view'), {childList: true, subtree: true});
+    }
+    fetchMeta();
+
+    // Restore last state.
+    var saved = '0';
+    try {
+        saved = window.localStorage.getItem(STORE) || '0';
+    } catch (e) {
+        saved = '0';
+    }
+    if (saved === '1') {
+        setReco(true);
+    }
 });
 {{/js}}

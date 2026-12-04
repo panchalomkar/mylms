@@ -18,6 +18,7 @@ namespace local_businessintelligence\output;
 
 use local_businessintelligence\local\filters;
 use local_businessintelligence\local\icons;
+use local_businessintelligence\local\source;
 use renderable;
 use renderer_base;
 use templatable;
@@ -71,7 +72,7 @@ class learning_page implements renderable, templatable {
         }
         return [
             'filters' => dashboard::filter_context($this->filters),
-            'company' => format_string(get_site()->fullname),
+            'company' => source::plain(get_site()->fullname),
             'kpis' => $kpis,
             'row1' => [$charts['status'], $charts['funnel']],
             'row2' => [$charts['completiontrend'], $charts['overduetrend']],

@@ -75,6 +75,14 @@ class provider implements
             'email' => 'privacy:metadata:ext:email',
             'usermodified' => 'privacy:metadata:usermodified',
         ], 'privacy:metadata:ext');
+        $collection->add_database_table('local_bi_kpi_def', [
+            'usermodified' => 'privacy:metadata:usermodified',
+        ], 'privacy:metadata:kpidef');
+        $collection->add_database_table('local_bi_kpi_batch', [
+            'userid' => 'privacy:metadata:kpibatch:userid',
+            'rejects' => 'privacy:metadata:kpibatch:rejects',
+            'timecreated' => 'privacy:metadata:timecreated',
+        ], 'privacy:metadata:kpibatch');
         return $collection;
     }
 

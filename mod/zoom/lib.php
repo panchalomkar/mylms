@@ -395,6 +395,11 @@ function zoom_delete_instance($id) {
     // Delete tracking field data for deleted meetings.
     $DB->delete_records('zoom_meeting_tracking_fields', ['meeting_id' => $zoom->id]);
 
+    // Remove the linked attendance sessions (kept when attendance was already taken).
+    if (\mod_zoom\local\attendance_sync::available()) {
+        \mod_zoom\local\attendance_sync::remove(array_values(\mod_zoom\local\attendance_sync::decode($zoom->attsessions ?? '')));
+    }
+
     // Delete any dependent records here.
     zoom_calendar_item_delete($zoom);
     zoom_grade_item_delete($zoom);
@@ -558,6 +563,38 @@ function zoom_calendar_item_update(stdClass $zoom) {
     foreach ($newevents as $uuid => $newevent) {
         calendar_event::create($newevent, false);
     }
+
+    // Keep the sessions of the course Attendance activity in step with the meeting (one per occurrence).
+    zoom_sync_attendance($zoom);
+}
+
+/**
+ * Create / update / remove the sessions of the course Attendance activity (mod_attendance) for a Zoom activity: one
+ * session per meeting occurrence (the activity's calendar events), named like the activity.
+ *
+ * @param stdClass $zoom Zoom instance (id, course, name)
+ * @return void
+ */
+function zoom_sync_attendance(stdClass $zoom) {
+    global $DB;
+    if (empty($zoom->id) || !\mod_zoom\local\attendance_sync::available()) {
+        return;
+    }
+    $record = $DB->get_record('zoom', ['id' => $zoom->id], 'id, course, name, attsessions');
+    if (!$record) {
+        return;
+    }
+    $slots = [];
+    $events = $DB->get_records('event', ['modulename' => 'zoom', 'instance' => $record->id], 'timestart ASC',
+        'id, uuid, timestart, timeduration');
+    foreach ($events as $event) {
+        $key = $event->uuid !== null && $event->uuid !== '' ? (string)$event->uuid : 'meeting';
+        $slots[$key] = [(int)$event->timestart, (int)$event->timeduration];
+    }
+    $name = format_string($zoom->name ?? $record->name, true, ['escape' => false]);
+    $map = \mod_zoom\local\attendance_sync::sync((int)$record->course, $name, $slots,
+        \mod_zoom\local\attendance_sync::decode($record->attsessions), false);
+    $DB->set_field('zoom', 'attsessions', $map ? json_encode($map) : null, ['id' => $record->id]);
 }
 
 /**

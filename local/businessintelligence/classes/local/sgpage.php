@@ -67,7 +67,7 @@ class sgpage extends metrics {
                 : '';
             foreach ($DB->get_records_sql("SELECT id, compid, name FROM {local_skillgap_subcomp} {$parent} ORDER BY name")
                     as $s) {
-                $subs[(int)$s->compid][(int)$s->id] = format_string($s->name);
+                $subs[(int)$s->compid][(int)$s->id] = source::plain($s->name);
             }
         }
         $hassub = source::has_field('local_skillgap_score', 'subcompid');
@@ -77,7 +77,7 @@ class sgpage extends metrics {
             if (isset($items[$key])) {
                 return $key;
             }
-            $cname = isset($comps[$cid]) ? format_string($comps[$cid]->name) : '#' . $cid;
+            $cname = isset($comps[$cid]) ? source::plain($comps[$cid]->name) : '#' . $cid;
             $name = $cname;
             if ($sid) {
                 $name .= ' — ' . ($subs[$cid][$sid] ?? '#' . $sid);
@@ -603,7 +603,7 @@ class sgpage extends metrics {
         $d = $this->data();
         $items = $d['items'];
         foreach ($d['comps'] as $cid => $c) {
-            $cname = format_string($c->name);
+            $cname = source::plain($c->name);
             if (!empty($d['subs'][$cid])) {
                 foreach ($d['subs'][$cid] as $sid => $sname) {
                     $items[$cid . ':' . $sid] = $items[$cid . ':' . $sid] ?? ['name' => $cname . ' — ' . $sname,

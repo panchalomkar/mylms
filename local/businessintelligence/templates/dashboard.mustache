@@ -1,8 +1,11 @@
 <style>
-.lbi [data-report="outcome"]{
+[data-report="roleplay"] .lbi-chartcol {
+    justify-content: center;
+    display: flex;
+}
+[data-report="outcome"] .lbi-grid-1{
     display: none;
 }
-[data-report="trainer"] [data-region="viewanalysis"]{display: none;}
 </style>
 
 <div class="lbi is-loading" data-region="lbi-dashboard" id="lbi-{{uniqid}}">
@@ -88,7 +91,7 @@
                     </div>
                     <div class="lbi-report-body {{grid}}">
                         {{#charts}}
-                        <div class="lbi-chartcol {{col}}">
+                        <div class="lbi-chartcol {{col}}" style="">
                             {{#title}}<p class="lbi-chart-title">{{title}}</p>{{/title}}
                             <div class="lbi-chart lbi-chart-{{type}}" data-chart="{{key}}" data-type="{{type}}"{{#hasheight}} style="height: {{height}}px"{{/hasheight}}>
                                 <div class="lbi-skel lbi-skel-block"></div>

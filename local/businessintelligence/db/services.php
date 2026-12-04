@@ -74,4 +74,22 @@ $functions = [
         'ajax'         => true,
         'capabilities' => 'local/businessintelligence:view',
     ],
+    'local_businessintelligence_push_kpi_measurements' => [
+        'classname'    => 'local_businessintelligence\\external\\push_kpi_measurements',
+        'description'  => 'External Business KPI measurements pushed by a business system (matched by LMS username).',
+        'type'         => 'write',
+        'ajax'         => false,
+        'capabilities' => 'local/businessintelligence:managedata',
+    ],
+];
+
+$services = [
+    'BI External Business KPI measurements' => [
+        'shortname' => 'local_bi_kpi_measurements',
+        'functions' => ['local_businessintelligence_push_kpi_measurements'],
+        'restrictedusers' => 1,
+        'enabled' => 1,
+        'downloadfiles' => 0,
+        'uploadfiles' => 0,
+    ],
 ];

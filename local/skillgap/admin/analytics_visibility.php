@@ -67,11 +67,19 @@ if ($action && confirm_sesskey()) {
 
 // Build data.
 // Get all unique designations from desig_hierarchy (not deleted).
+// Build data.
+// Get all unique designations from desig_hierarchy (not deleted), limited to
+// departments that still have active users (skip stale/orphaned departments).
 $all_desigs = $DB->get_records_sql(
     "SELECT dh.designation_name, d.name AS dept_name
        FROM {local_skillgap_desig_hierarchy} dh
        JOIN {local_skillgap_dept} d ON d.name = dh.department
       WHERE (dh.deleted IS NULL OR dh.deleted = 0)
+        AND EXISTS (
+            SELECT 1 FROM {user} u
+             WHERE u.department COLLATE utf8mb4_general_ci = d.name COLLATE utf8mb4_general_ci
+               AND u.deleted = 0 AND u.suspended = 0
+        )
       ORDER BY d.name ASC, dh.designation_name ASC"
 );
 

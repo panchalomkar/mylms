@@ -2577,8 +2577,7 @@ font-weight: bold;
 
    #fitem_id_info .felement{width: 100%;}
    #fitem_id_info .form-control-static {width: 100%;}
-   
-/* ================================================
+   /* ================================================
    REMUI 5.0 Activity Chooser — Full Fix
    Based on actual rendered HTML classes
    ================================================ */
@@ -2812,7 +2811,7 @@ font-weight: bold;
 .modal[data-region="modal-container"] .modchooser .modal-header {
     /* background: red; */
     width: 100%;
-    border-radius: 7px;
+    border-radius: 7px; 
     padding: 15px;
     color: #fff;
     padding: 14px;
@@ -2828,3 +2827,298 @@ font-weight: bold;
 .modal[data-region="modal-container"] .modchooser .activity-serach{padding: 0px 30px !important;}
 .modal-dialog.modchooser {
     min-width: 75% !important;}
+// ======================================================================
+// Dashboard blocks — unified white header (Timeline, Course overview,
+// Recently accessed, Learning path). Appended override: nothing above
+// is changed. Scoped to the dashboard only.
+// ======================================================================
+#page-my-index {
+   section[data-block="timeline"],
+   section[data-block="recentaccesscourses"],
+   section[data-block="recentlyaccessedcourses"],
+   section[data-block="learningpathview"] {
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+
+      .block-body-wrapper {
+         background: #fff !important;
+         border: 1px solid #e5e7eb !important;
+         border-radius: 14px !important;
+         box-shadow: 0 1px 3px rgba(16, 24, 40, .06) !important;
+         padding: 18px 20px !important;
+         gap: 14px !important;
+      }
+      .block-header-wrapper {
+         display: flex !important;
+         align-items: flex-start !important;
+         justify-content: space-between !important;
+         margin: 0 !important;
+         padding: 0 !important;
+         background: transparent !important;
+      }
+      .block-header-wrapper .block-header,
+      h4.block-header {
+         display: flex !important;
+         align-items: flex-start !important;
+         gap: 12px !important;
+         margin: 0 !important;
+         padding: 0 !important;
+         background: transparent !important;
+         border: 0 !important;
+         border-radius: 0 !important;
+         color: #0b2540 !important;
+         font-size: 15px !important;
+         font-weight: 600 !important;
+         line-height: 1.3 !important;
+         text-transform: none !important;
+         letter-spacing: normal !important;
+         &::before { display: none !important; content: none !important; }
+      }
+      .block-icon {
+         width: 32px;
+         height: 32px;
+         padding: 8px;
+         border-radius: 8px;
+         color: #f29b0b;
+         background-color: #fff3df;
+      }
+      .rc-bh-text { display: flex; flex-direction: column; gap: 2px; }
+      .rc-bh-title { font-size: 15px; font-weight: 600; color: #0b2540; }
+      .rc-bh-sub { font-size: 12.5px; font-weight: 400; color: #6b7280; }
+      .rc-bh-info {
+         display: flex;
+         color: #9ca3af;
+         cursor: help;
+         svg { width: 15px; height: 15px; }
+      }
+      .block-content-area {
+         background: transparent !important;
+         border: 0 !important;
+         border-radius: 0 !important;
+         padding: 0 !important;
+         filter: none !important;
+      }
+   }
+
+   // Timeline body — light restyle of core block_timeline markup.
+   section[data-block="timeline"] {
+      .block-content-area {
+         .btn.dropdown-toggle,
+         [data-region="day-filter"] .btn,
+         [data-region="view-selector"] .btn {
+            height: 34px;
+            padding: 0 12px;
+            font-size: 13px;
+            font-weight: 500;
+            text-transform: none;
+            color: #0b2540;
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            border-radius: 9px;
+            box-shadow: none;
+         }
+         input[type="text"],
+         input[type="search"] {
+            height: 34px;
+            font-size: 13px;
+            border: 1px solid #e5e7eb;
+            border-radius: 9px;
+            box-shadow: none;
+         }
+         [data-region="event-list-content-date"],
+         h5.h6 {
+            font-size: 12px !important;
+            font-weight: 600 !important;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+            color: #0b3556 !important;
+         }
+         .list-group-item {
+            border: 1px solid #e5e7eb !important;
+            border-radius: 10px !important;
+            margin-bottom: 8px;
+            padding: 12px 14px !important;
+            transition: box-shadow .2s, transform .2s;
+            &:hover {
+               box-shadow: 0 8px 18px -10px rgba(11, 53, 86, .28);
+               transform: translateY(-1px);
+            }
+         }
+         .list-group-item .btn,
+         .event-action .btn {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #fff !important;
+            background: #0b3556 !important;
+            border: 0 !important;
+            border-radius: 6px;
+            padding: 6px 12px;
+         }
+      }
+   }
+}
+
+// ======================================================================
+// Course Stats + Course Due cards (theme_remui/userdashboard_stats).
+// Appended override — white header, donut with centre total, clean table.
+// ======================================================================
+#page-my-index .stat_course_due,
+.stat_course_due {
+   gap: 16px !important;
+   align-items: stretch;
+   padding: 0 !important;
+
+   > .card.block-header-wrapper-1 {
+      background: #fff !important;
+      border: 1px solid #e5e7eb !important;
+      border-radius: 14px !important;
+      box-shadow: 0 1px 3px rgba(16, 24, 40, .06) !important;
+      padding: 18px 20px !important;
+      margin-bottom: 16px !important;
+      text-align: left !important;
+      overflow: visible;
+      min-width: 0;
+
+      > h3.block-header {
+         display: flex !important;
+         align-items: flex-start !important;
+         justify-content: flex-start !important;
+         gap: 12px !important;
+         margin: 0 0 14px !important;
+         padding: 0 !important;
+         background: transparent !important;
+         border: 0 !important;
+         border-radius: 0 !important;
+         color: #0b2540 !important;
+         font-weight: 600 !important;
+         line-height: 1.3 !important;
+         text-transform: none !important;
+         &::before { display: none !important; content: none !important; }
+         .block-icon-stat {
+            width: 32px; height: 32px; padding: 8px; border-radius: 8px;
+            color: #f29b0b !important; background-color: #fff3df !important; flex: 0 0 auto;
+         }
+      }
+      .rc-bh-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+      .rc-bh-title { font-size: 15px; font-weight: 600; color: #0b2540; }
+      .rc-bh-sub { font-size: 12.5px; font-weight: 400; color: #6b7280; }
+      .rc-bh-info { display: flex; color: #9ca3af; cursor: help; margin-left: auto;
+         svg { width: 15px; height: 15px; } }
+   }
+
+   // ---------- Course Stats ----------
+   .progress-wrapper-user-stat {
+      align-items: center !important;
+      justify-content: flex-start;
+      gap: 32px;
+      padding: 8px 4px !important;
+      margin: 0 !important;
+   }
+   .cst {
+      position: relative;
+      flex: 0 0 200px;
+      width: 200px !important;
+      height: 192px !important;
+      margin: 0 !important;
+      overflow: hidden !important;
+      .highcharts-container { transform: scale(.8); transform-origin: top left; }
+      .highcharts-background { fill: transparent; }
+   }
+   .rc-donut-center {
+      position: absolute; left: 100px; top: 94px; transform: translate(-50%, -50%);
+      text-align: center; pointer-events: none; line-height: 1.1;
+      b { display: block; font-size: 26px; font-weight: 700; color: #0b2540; }
+      span { font-size: 12px; color: #6b7280; }
+   }
+   .legend {
+      flex: 1 !important;
+      width: auto !important;
+      align-items: stretch !important;
+      justify-content: center !important;
+      gap: 0 !important;
+      margin: 0 !important;
+   }
+   .legend .legend-item {
+      display: flex !important;
+      align-items: center;
+      gap: 10px;
+      margin: 0 !important;
+      padding: 12px 0;
+      border-bottom: 1px solid #eef0f3;
+      font-size: 13px !important;
+      font-weight: 400 !important;
+      color: #6b7280 !important;
+      text-align: left;
+      &:last-child { border-bottom: 0; }
+      .rc-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; background: currentColor; }
+      .rc-lg-label { flex: 1; color: #6b7280; }
+      .rc-lg-num { width: auto !important; font-size: 15px !important; font-weight: 700; color: #0b2540; }
+      &.red { color: #94a3b8 !important; }
+      &.yellow { color: #f29b0b !important; }
+      &.blue { color: #0b3556 !important; }
+   }
+
+   // ---------- Course Due ----------
+   .course-list { padding: 0 !important; gap: 0 !important; }
+   .course-list > .course-header,
+   .course-list > .course-row {
+      display: grid !important;
+      grid-template-columns: 40px minmax(0, 1.6fr) minmax(120px, 1fr) 100px !important;
+      gap: 12px !important;
+      align-items: center;
+   }
+   .course-list > .course-header {
+      padding: 0 0 10px !important;
+      border-bottom: 1px solid #e5e7eb !important;
+      span {
+         font-size: 11px !important; font-weight: 600 !important; letter-spacing: .06em;
+         text-transform: uppercase; color: #6b7280 !important;
+         &:first-child { grid-column: 1 / 3; }
+         &:last-child { text-align: right; }
+      }
+   }
+   .course-list > .course-row {
+      padding: 12px 0 !important;
+      border-bottom: 1px solid #eef0f3;
+      transition: background .2s;
+      &:hover { background: #fafbfc; }
+      .course-avatar { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: #f3f5f8; }
+      > .due-date.text-left a {
+         font-size: 14px !important; font-weight: 500; color: #0b2540 !important; text-decoration: none !important;
+         display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+         &:hover { color: #0f4470 !important; }
+      }
+      > .due-date:last-child { text-align: right; font-size: 13px !important; color: #6b7280 !important; }
+      > .due-date:last-child:empty::after { content: '—'; color: #9ca3af; }
+   }
+   .course-list > .course-row .progress-container {
+      display: flex; align-items: center; gap: 12px;
+      .progress-bar {
+         flex: 1; height: 6px !important; background: #e8ebf0 !important; border-radius: 99px; overflow: hidden;
+         display: block; color: inherit; text-align: left;
+      }
+      .progress-fill { height: 100%; border-radius: 99px; }
+      .progress-label {
+         background: transparent !important; padding: 0 !important; min-width: 38px; text-align: right;
+         font-size: 12px !important; font-weight: 600;
+      }
+   }
+   .course-list > .view-more-container {
+      display: flex !important; align-items: center; justify-content: space-between;
+      margin: 0 !important; padding: 14px 0 0 !important; text-align: left !important;
+      .rc-due-count { font-size: 12.5px; color: #6b7280; }
+      > a {
+         display: inline-block; padding: 7px 14px; font-size: 13px !important; font-weight: 600;
+         color: #fff !important; background: #0b3556; border-radius: 6px; text-decoration: none !important;
+         transition: background .2s;
+         &:hover { background: #0f4470; }
+      }
+   }
+
+   @media (max-width: 991px) {
+      flex-direction: column !important;
+      > .card.block-header-wrapper-1 { max-width: 100% !important; }
+      .progress-wrapper-user-stat { flex-direction: column; }
+   }
+}

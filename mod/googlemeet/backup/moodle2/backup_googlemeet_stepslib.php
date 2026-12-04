@@ -57,7 +57,9 @@ class backup_googlemeet_activity_structure_step extends backup_activity_structur
             'notify',
             'minutesbefore',
             'timemodified',
-            'instructors'
+            'instructors',
+            'instructortype',
+            'extinstructors'
         ]);
 
         $events = new backup_nested_element('events');

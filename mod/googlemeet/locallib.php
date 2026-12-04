@@ -188,6 +188,40 @@ function googlemeet_set_events($googlemeet, $events) {
     foreach ($events as $event) {
         helper::create_calendar_event($googlemeet, $event);
     }
+
+    // Keep the sessions of the course Attendance activity in step with the events.
+    googlemeet_sync_attendance((int)$events[0]->googlemeetid);
+}
+
+/**
+ * Create / update / remove the sessions of the course Attendance activity (mod_attendance) for a Google Meet activity:
+ * one session per event, named like the activity.
+ *
+ * @param int $googlemeetid
+ * @return void
+ */
+function googlemeet_sync_attendance(int $googlemeetid) {
+    global $DB;
+    if (!\mod_googlemeet\local\attendance_sync::available()) {
+        return;
+    }
+    $googlemeet = $DB->get_record('googlemeet', ['id' => $googlemeetid], 'id, course, name, attsessions');
+    if (!$googlemeet) {
+        return;
+    }
+    $events = $DB->get_records('googlemeet_events', ['googlemeetid' => $googlemeetid], 'eventdate ASC',
+        'id, eventdate, duration');
+    $slots = [];
+    foreach ($events as $event) {
+        $slots[(string)$event->eventdate] = [(int)$event->eventdate, (int)$event->duration];
+    }
+    $name = format_string($googlemeet->name, true, ['escape' => false]);
+    $map = \mod_googlemeet\local\attendance_sync::sync((int)$googlemeet->course, $name, $slots,
+        \mod_googlemeet\local\attendance_sync::decode($googlemeet->attsessions), false);
+    $DB->set_field('googlemeet', 'attsessions', $map ? json_encode($map) : null, ['id' => $googlemeetid]);
+    foreach ($events as $event) {
+        $DB->set_field('googlemeet_events', 'attsessionid', (int)($map[(string)$event->eventdate] ?? 0), ['id' => $event->id]);
+    }
 }
 
 /**

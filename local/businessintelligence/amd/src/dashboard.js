@@ -98,7 +98,7 @@ function(Ajax, Str, Charts, Filters) {
                 return;
             }
             var v = card.querySelector('[data-field="value"]');
-            v.textContent = k.display;
+            v.textContent = Filters.plain(k.display);
             v.classList.remove('lbi-fade-in');
             void v.offsetWidth;
             v.classList.add('lbi-fade-in');

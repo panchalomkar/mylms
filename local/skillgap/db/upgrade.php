@@ -11,9 +11,9 @@ function xmldb_local_skillgap_upgrade($oldversion) {
         $table = new xmldb_table('local_skillgap_desig_hierarchy');
         if (!$dbman->table_exists($table)) {
             $table->add_field('id',                 XMLDB_TYPE_INTEGER,  '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
-            $table->add_field('department',         XMLDB_TYPE_CHAR,     '255', null, XMLDB_NOTNULL);
-            $table->add_field('designation_name',   XMLDB_TYPE_CHAR,     '255', null, XMLDB_NOTNULL);
-            $table->add_field('parent_designation', XMLDB_TYPE_CHAR,     '255');
+            $table->add_field('department',         XMLDB_TYPE_CHAR,     '100', null, XMLDB_NOTNULL);
+            $table->add_field('designation_name',   XMLDB_TYPE_CHAR,     '100', null, XMLDB_NOTNULL);
+            $table->add_field('parent_designation', XMLDB_TYPE_CHAR,     '100');
             $table->add_field('sort_order',         XMLDB_TYPE_INTEGER,  '5',   null, XMLDB_NOTNULL, null, '0');
             $table->add_field('timecreated',        XMLDB_TYPE_INTEGER,  '10',  null, XMLDB_NOTNULL, null, '0');
             $table->add_field('timemodified',       XMLDB_TYPE_INTEGER,  '10',  null, XMLDB_NOTNULL, null, '0');
@@ -216,5 +216,46 @@ if ($oldversion < 2025070302) {
     }
     upgrade_plugin_savepoint(true, 2025070302, 'local', 'skillgap');
 }
+
+    // ── v5.2: Shrink desig_hierarchy string fields so the composite unique index
+    //          (department, designation_name) fits Moodle's 999-byte / 333-char limit. ──
+    if ($oldversion < 2025070305) {
+        $table = new xmldb_table('local_skillgap_desig_hierarchy');
+
+        // Drop the indexes that reference these columns before resizing.
+        $uix = new xmldb_index('idx_dept_desig', XMLDB_INDEX_UNIQUE, ['department', 'designation_name']);
+        if ($dbman->index_exists($table, $uix)) {
+            $dbman->drop_index($table, $uix);
+        }
+        $dix = new xmldb_index('idx_dept', XMLDB_INDEX_NOTUNIQUE, ['department']);
+        if ($dbman->index_exists($table, $dix)) {
+            $dbman->drop_index($table, $dix);
+        }
+
+        // Resize the three CHAR columns from 255 to 100.
+        $f_dept = new xmldb_field('department', XMLDB_TYPE_CHAR, '100', null, XMLDB_NOTNULL, null, null, 'id');
+        if ($dbman->field_exists($table, $f_dept)) {
+            $dbman->change_field_precision($table, $f_dept);
+        }
+        $f_desig = new xmldb_field('designation_name', XMLDB_TYPE_CHAR, '100', null, XMLDB_NOTNULL, null, null, 'department');
+        if ($dbman->field_exists($table, $f_desig)) {
+            $dbman->change_field_precision($table, $f_desig);
+        }
+        $f_parent = new xmldb_field('parent_designation', XMLDB_TYPE_CHAR, '100', null, null, null, null, 'designation_name');
+        if ($dbman->field_exists($table, $f_parent)) {
+            $dbman->change_field_precision($table, $f_parent);
+        }
+
+        // Re-add the indexes now that the columns fit within the limit.
+        if (!$dbman->index_exists($table, $dix)) {
+            $dbman->add_index($table, $dix);
+        }
+        if (!$dbman->index_exists($table, $uix)) {
+            $dbman->add_index($table, $uix);
+        }
+
+        upgrade_plugin_savepoint(true, 2025070305, 'local', 'skillgap');
+    }
     return true;
 }
+

@@ -33,12 +33,21 @@
     <button class="btn coursemenubtn p-0 m-0 border-0"
         type="button"
         data-bs-toggle="dropdown"
+        data-toggle="dropdown"
         aria-haspopup="true"
-        aria-expanded="false">
-        <i class="edw-icon edw-icon-more" title="{{#str}} aria:courseactions, block_myoverview {{/str}} {{{fullname}}}" aria-hidden="true"></i>
+        aria-expanded="false"
+        title="{{#str}} aria:courseactions, block_myoverview {{/str}} {{fullname}}">
+        <span data-region="favourite-icon" data-course-id="{{id}}" class="d-flex">
+            <span data-region="is-favourite" class="rc-star {{^isfavourite}}hidden{{/isfavourite}}" aria-hidden="true">
+                <svg class="rc-i" viewBox="0 0 24 24"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg>
+            </span>
+            <span data-region="not-favourite" class="rc-dots {{#isfavourite}}hidden{{/isfavourite}}" aria-hidden="true">
+                <svg class="rc-i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+            </span>
+        </span>
         <span class="sr-only">{{#str}} aria:courseactions, block_myoverview {{/str}} {{{fullname}}}</span>
     </button>
-    <div class="dropdown-menu dropdown-menu-right">
+    <div class="dropdown-menu dropdown-menu-end dropdown-menu-right">
         <a class="dropdown-item {{#isfavourite}}hidden{{/isfavourite}}" href="#"
             data-action="add-favourite"
             data-course-id="{{id}}"

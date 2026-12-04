@@ -15,6 +15,8 @@
 }}
 <style>
 .Business,.lbi-tx-tab-back{display: none !important;}
+.lbi .lbi-tx-table td {
+    padding: 5px 5px;}
 
 </style>
 
@@ -71,7 +73,7 @@
         <div class="lbi-tx-stats is-3">
             {{#stats}}<div class="lbi-tx-stat"><span class="lbi-tx-staticon">{{{icon}}}</span><div><div class="lbi-tx-statvalue">{{value}}</div><div class="lbi-tx-statlabel">{{label}}</div></div></div>{{/stats}}
         </div>
-        <div class="lbi-tx-split">
+        <div class="lbi-tx-split" style="gap:10px;">
             <form class="lbi-tx-card lbi-tx-addform" method="post" action="{{actionurl}}" novalidate data-region="txform">
                 <input type="hidden" name="sesskey" value="{{sesskey}}">
                 <input type="hidden" name="action" value="savetrainer">
@@ -239,7 +241,7 @@
                     <input class="lbi-tx-input" id="lbi-tx-end" name="endtime" type="time" value="{{endtime}}" required data-region="f-endtime">
                     <div class="lbi-tx-msg">{{serr.endtime}}</div>
                 </div>
-                <div class="lbi-tx-field d-none{{#serr.attendees}} has-error{{/serr.attendees}}">
+                <div class="lbi-tx-field {{#serr.attendees}} has-error{{/serr.attendees}}">
                     <label for="lbi-tx-att">{{#str}}td_f_attendees, local_businessintelligence{{/str}}</label>
                     <input class="lbi-tx-input" id="lbi-tx-att" name="attendees" type="number" min="0" max="10000" step="1" value="{{attendees}}" placeholder="{{#str}}td_ph_attendees, local_businessintelligence{{/str}}" data-region="f-attendees">
                     <div class="lbi-tx-msg">{{serr.attendees}}</div>

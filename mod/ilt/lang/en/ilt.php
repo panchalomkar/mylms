@@ -803,3 +803,27 @@ $string['ecommerce_status_available'] = 'DATA AVAILABLE';
 $string['ecommerce_status_notavailable'] = 'NO DATA AVAILABLE';
 $string['ecommerce_status_enroll'] = 'ENROLL SUCCESSFULLY';
 $string['ecommerce_status_notenroll'] = 'NOT ENROLLED';
+$string['tp_title'] = 'Instructor Details';
+$string['tp_desc'] = 'Please select the instructor type and choose an instructor from the list.';
+$string['tp_type'] = 'Instructor Type';
+$string['tp_internal'] = 'Internal';
+$string['tp_external'] = 'External';
+$string['tp_select'] = 'Select Instructor';
+$string['tp_search'] = 'Search instructor by name…';
+$string['tp_internalgroup'] = 'Internal Instructors ({$a})';
+$string['tp_externalgroup'] = 'External Instructors ({$a})';
+$string['tp_selected'] = 'Selected Instructor:';
+$string['tp_clear'] = 'Clear';
+$string['tp_remove'] = 'Remove';
+$string['tp_none'] = 'No instructor selected';
+$string['tp_noresults'] = 'No instructor matches your search.';
+$string['tp_nointernal'] = 'No internal instructors found. Teachers of this course and users whose "internal_trainer" profile field is yes are listed here.';
+$string['tp_noexternal'] = 'No external trainers yet.';
+$string['tp_adddirectory'] = 'Add external trainers in the Trainer Directory';
+$string['tp_required'] = 'Please select at least one instructor.';
+$string['tp_notenrolled'] = 'Will be enrolled as Non-editing teacher';
+
+// QR based attendance.
+$string['qrattendance'] = 'QR based attendance';
+$string['qrattendance_help'] = 'Yes: one session is created in the Attendance activity of this course, with the same session name, date and time (first session date; the session date must be known). Learners mark themselves Present by scanning the rotating QR code that the trainer shows from the Attendance activity. If the course has no Attendance activity, one is created. Changing the session updates the attendance session; choosing No or deleting the session removes it, unless attendance was already taken.';
+$string['qrattendance_noplugin'] = 'The Attendance activity plugin (mod_attendance) is not installed, so no attendance session can be created.';

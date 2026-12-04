@@ -909,5 +909,49 @@ function xmldb_ilt_upgrade($oldversion=0) {
         upgrade_mod_savepoint(true, 2018070509, 'ilt');    
     }
     // END #974
+
+    if ($oldversion < 2018070512) {
+        // Trainer type and external trainers (Trainer Directory of local_businessintelligence).
+        $table = new xmldb_table('ilt_sessions');
+        $field = new xmldb_field('instructortype', XMLDB_TYPE_CHAR, '10', null, XMLDB_NOTNULL, null, 'internal', 'instructor');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $field = new xmldb_field('extinstructors', XMLDB_TYPE_TEXT, null, null, null, null, null, 'instructortype');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_mod_savepoint(true, 2018070512, 'ilt');
+    }
+
+    if ($oldversion < 2018070514) {
+        // QR based attendance: session setting and the linked session of the course Attendance activity.
+        $table = new xmldb_table('ilt_sessions');
+        $fields = [
+            new xmldb_field('qrattendance', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'extinstructors'),
+            new xmldb_field('attsessionid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'qrattendance'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+        upgrade_mod_savepoint(true, 2018070514, 'ilt');
+    }
+
+    if ($oldversion < 2018070515) {
+        // QR based attendance sessions created without a student password did not show the QR code icon in the
+        // Attendance activity: give them a password, as the Attendance session form does for "Rotate QR code".
+        if ($dbman->table_exists('attendance_sessions')) {
+            $sql = "SELECT a.id
+                      FROM {attendance_sessions} a
+                      JOIN {ilt_sessions} s ON s.attsessionid = a.id
+                     WHERE a.rotateqrcode = 1 AND (a.studentpassword IS NULL OR a.studentpassword = '')";
+            foreach ($DB->get_fieldset_sql($sql) as $id) {
+                $DB->set_field('attendance_sessions', 'studentpassword', random_string(6), ['id' => $id]);
+            }
+        }
+        upgrade_mod_savepoint(true, 2018070515, 'ilt');
+    }
     return $result;
 }

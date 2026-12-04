@@ -35,51 +35,63 @@
                 "hasprogress": true,
                 "progress": 10,
                 "coursecategory": "Category 1",
+                "showcoursecategory": true,
+                "teacher": "Admin User",
+                "hasteacher": true,
+                "activitydone": 1,
+                "activitytotal": 10,
+                "hasactivities": true,
+                "isrecommended": false,
                 "visible": true
             }
         ]
     }
 }}
 
-{{< core_course/coursecards }}
-{{$classes}}edw-course-card-grid{{/classes}}
-    {{$menu}}
-        <div class="card-footer dashboard-card-footer menu p-0 m-0 border-0 lh-1">
+<div class="rc-grid card-deck dashboard-card-deck" role="list" data-region="card-deck">
+{{#courses}}
+<div class="rc-card card dashboard-card course-card" role="listitem" data-region="course-content" data-course-id="{{id}}"
+    {{^isrecommended}}data-rc-meta="{{id}}"{{/isrecommended}}>
+    <div class="rc-media">
+        <a href="{{viewurl}}" tabindex="-1" aria-hidden="true">
+            {{#courseimage}}<img src="{{{courseimage}}}" alt="" loading="lazy">{{/courseimage}}
+        </a>
+        {{#recsources.0}}
+        <div class="rc-srcs">
+            {{#recsources}}
+            <span class="rc-src rc-src-{{key}}" title="{{detail}}">
+                <svg class="rc-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>{{label}}
+            </span>
+            {{/recsources}}
+        </div>
+        {{/recsources.0}}
+        {{#showcoursecategory}}
+        <span class="rc-cat" title="{{coursecategory}}"><span class="sr-only">{{#str}}aria:coursecategory, core_course{{/str}}</span>{{{coursecategory}}}</span>
+        {{/showcoursecategory}}
+        <div class="rc-act">
             {{> block_myoverview/course-action-menu }}
         </div>
-    {{/menu}}
-    {{$progress}}
-        {{#hasprogress}}
-            <div class="card-footer dashboard-card-footer border-0 bg-transparent w-100 p-0 d-flex flex-column flex-gap-0d5">
-                <span class="small-info-regular m-0" title="{{activitydata}}">{{activitydata}}</span>
-                  <div class="progress">
-                    <div class="progress-bar" role="progressbar" style="width: {{progress}}%;" aria-valuenow="{{progress}}" aria-valuemin="0" aria-valuemax="100" title="{{#str}}completepercent, theme_remui,{{progress}}{{/str}}"></div>
-                  </div>
-                <div class="progress-text h-semibold-6 " title="{{#str}}completepercent, theme_remui,{{progress}}{{/str}}">
-                    <span class="sr-only">{{#str}}aria:courseprogress, block_myoverview{{/str}}</span>
-                    {{#str}}completepercent, theme_remui, <span class="h-semibold-6 m-0">{{progress}}</span>{{/str}}
-                </div>
+    </div>
+    <div class="rc-body">
+        <a class="rc-title" href="{{viewurl}}" title="{{fullname}}">
+            <span class="sr-only">{{#str}}aria:coursename, core_course{{/str}}</span>{{{fullname}}}
+        </a>
+        <div class="rc-teacher {{#isrecommended}}{{^hasteacher}}rc-hide{{/hasteacher}}{{/isrecommended}}" data-rc="teacher-wrap">
+            <svg class="rc-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span data-rc="teacher">{{#isrecommended}}{{teacher}}{{/isrecommended}}{{^isrecommended}}<span class="rc-sk rc-sk-inline"></span>{{/isrecommended}}</span>
+        </div>
+        <div class="rc-acts {{#isrecommended}}{{^hasactivities}}rc-hide{{/hasactivities}}{{/isrecommended}}" data-rc="acts">
+            {{#isrecommended}}{{#hasactivities}}{{#str}} activitiescompleted, block_myoverview, {"done":"{{activitydone}}","total":"{{activitytotal}}"} {{/str}}{{/hasactivities}}{{/isrecommended}}
+            {{^isrecommended}}{{#activitydata}}{{activitydata}}{{/activitydata}}{{^activitydata}}<span class="rc-sk rc-sk-inline" style="width:150px"></span>{{/activitydata}}{{/isrecommended}}
+        </div>
+        <div class="rc-prog {{^hasprogress}}rc-hide{{/hasprogress}}" data-rc="prog">
+            <div class="rc-track" role="progressbar" aria-valuenow="{{progress}}" aria-valuemin="0" aria-valuemax="100">
+                <div class="rc-bar" style="width: {{progress}}%"></div>
             </div>
-        {{/hasprogress}}
-    {{/progress}}
-    {{$coursename}}
-        <span class="multiline">
-            {{#shortentext}}80, {{{fullname}}} {{/shortentext}}
-        </span>
-    {{/coursename}}
-    {{$coursecategory}}
-        {{#showcoursecategory}}
-            <span class="sr-only">
-                {{#str}}aria:coursecategory, core_course{{/str}}
-            </span>
-            <span>
-                {{{coursecategory}}}
-            </span>
-        {{/showcoursecategory}}
-    {{/coursecategory}}
-    {{$divider}}
-        {{#showcoursecategory}}
-            <div class="pl-1 pr-1">|</div>
-        {{/showcoursecategory}}
-    {{/divider}}
-{{/ core_course/coursecards }}
+            <span class="rc-pct {{^progress}}is-zero{{/progress}}"><span class="sr-only">{{#str}}aria:courseprogress, block_myoverview{{/str}}</span>{{progress}}%</span>
+        </div>
+        <a class="rc-btn view-course-btn" href="{{viewurl}}">{{#str}} viewcourse, block_myoverview {{/str}}</a>
+    </div>
+</div>
+{{/courses}}
+</div>

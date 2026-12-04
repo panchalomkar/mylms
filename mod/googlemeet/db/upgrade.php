@@ -63,5 +63,34 @@ function xmldb_googlemeet_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2023050102, 'googlemeet');
     }
 
+    if ($oldversion < 2023050103) {
+        // Trainer type and external trainers (Trainer Directory of local_businessintelligence).
+        $table = new xmldb_table('googlemeet');
+        $field = new xmldb_field('instructortype', XMLDB_TYPE_CHAR, '10', null, XMLDB_NOTNULL, null, 'internal', 'instructors');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $field = new xmldb_field('extinstructors', XMLDB_TYPE_TEXT, null, null, null, null, null, 'instructortype');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_mod_savepoint(true, 2023050103, 'googlemeet');
+    }
+
+    if ($oldversion < 2023050105) {
+        // Links to the sessions of the course Attendance activity created for each event.
+        $table = new xmldb_table('googlemeet');
+        $field = new xmldb_field('attsessions', XMLDB_TYPE_TEXT, null, null, null, null, null, 'extinstructors');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $table = new xmldb_table('googlemeet_events');
+        $field = new xmldb_field('attsessionid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'timemodified');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_mod_savepoint(true, 2023050105, 'googlemeet');
+    }
+
     return true;
 }

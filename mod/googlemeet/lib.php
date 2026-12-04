@@ -172,6 +172,12 @@ function googlemeet_delete_instance($id) {
         return false;
     }
 
+    // Remove the linked attendance sessions (kept when attendance was already taken).
+    if (\mod_googlemeet\local\attendance_sync::available()) {
+        \mod_googlemeet\local\attendance_sync::remove(array_values(
+            \mod_googlemeet\local\attendance_sync::decode($exists->attsessions ?? '')));
+    }
+
     googlemeet_delete_events($id);
 
     $DB->delete_records('googlemeet_recordings', ['googlemeetid' => $id]);

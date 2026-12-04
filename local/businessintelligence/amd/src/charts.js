@@ -25,6 +25,39 @@ define([], function() {
     'use strict';
 
     var NS = 'http://www.w3.org/2000/svg';
+
+    /**
+     * Decode HTML entities that arrive escaped (e.g. "&amp;" -> "&"); the result is only used with textContent.
+     *
+     * @param {*} value
+     * @return {*}
+     */
+    function plain(value) {
+        if (typeof value !== 'string' || value.indexOf('&') < 0) {
+            return value;
+        }
+        var map = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0'};
+        var out = value;
+        for (var i = 0; i < 3; i++) {
+            var before = out;
+            out = out.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, function(m, e) {
+                if (e.charAt(0) === '#') {
+                    var code = e.charAt(1).toLowerCase() === 'x' ? parseInt(e.substr(2), 16) : parseInt(e.substr(1), 10);
+                    try {
+                        return code > 0 ? String.fromCodePoint(code) : m;
+                    } catch (err) {
+                        return m;
+                    }
+                }
+                var k = e.toLowerCase();
+                return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : m;
+            });
+            if (out === before) {
+                break;
+            }
+        }
+        return out;
+    }
     var uid = 0;
 
     var FALLBACK = {
@@ -269,7 +302,7 @@ define([], function() {
                         row.appendChild(dot);
                     }
                     var txt = document.createElement('span');
-                    txt.textContent = r.text;
+                    txt.textContent = plain(r.text);
                     if (r.textcolor) {
                         txt.style.color = r.textcolor;
                     }
@@ -325,7 +358,7 @@ define([], function() {
             d.className = 'lbi-legend-dot';
             d.style.background = it.color;
             var t = document.createElement('span');
-            t.textContent = it.label;
+            t.textContent = plain(it.label);
             t.style.color = colourtext ? it.color : '';
             s.appendChild(d);
             s.appendChild(t);
@@ -421,7 +454,7 @@ define([], function() {
                     return;
                 }
                 var xl = svgEl('text', {x: x(i), y: m.t + ih + 16, 'text-anchor': 'middle', 'font-size': 11.5, fill: tickcolor}, svg);
-                xl.textContent = l;
+                xl.textContent = plain(l);
             });
             var pts = [], idx = [];
             values.forEach(function(v, i) {
@@ -511,10 +544,10 @@ define([], function() {
             if (opts.center) {
                 var ct = svgEl('text', {x: cx, y: cy - 4, 'text-anchor': 'middle', 'font-size': Math.max(16, ri * 0.34),
                     'font-weight': 800, fill: color(box, 'primary')}, svg);
-                ct.textContent = opts.center;
+                ct.textContent = plain(opts.center);
                 var cl = svgEl('text', {x: cx, y: cy + Math.max(14, ri * 0.22), 'text-anchor': 'middle', 'font-size': 11.5,
                     'font-weight': 600, fill: color(box, 'muted'), 'letter-spacing': '0.04em'}, svg);
-                cl.textContent = opts.centerlabel || '';
+                cl.textContent = plain(opts.centerlabel || '');
             }
             var tip = tooltip(box);
             var angle = 0;
@@ -625,7 +658,7 @@ define([], function() {
                     'dominant-baseline': 'middle'}, svg);
                 lines.forEach(function(l, k) {
                     var ts = svgEl('tspan', {x: lx, dy: k === 0 ? 0 : 14}, lt);
-                    ts.textContent = l;
+                    ts.textContent = plain(l);
                 });
                 var show = function(e) {
                     var p = pos(box, e);
@@ -699,7 +732,7 @@ define([], function() {
                     fill: muted, 'dominant-baseline': 'middle'}, svg);
                 lines.forEach(function(l, k) {
                     var ts = svgEl('tspan', {x: m.l - 8, dy: k === 0 ? 0 : 13}, lt);
-                    ts.textContent = l;
+                    ts.textContent = plain(l);
                 });
                 var g = svgEl('g', {class: 'lbi-hit'}, svg);
                 var band0 = svgEl('rect', {x: m.l, y: cy - band / 2, width: iw, height: band, fill: '#000', 'fill-opacity': 0}, g);
@@ -830,10 +863,10 @@ define([], function() {
                 if (opts.rotate) {
                     var rl = svgEl('text', {x: cx, y: m.t + ih + 14, 'text-anchor': 'end', 'font-size': 11.5, fill: muted,
                         transform: 'rotate(-35 ' + cx + ' ' + (m.t + ih + 14) + ')'}, svg);
-                    rl.textContent = cat;
+                    rl.textContent = plain(cat);
                 } else if (i % every === 0 || i === cats.length - 1) {
                     var xl = svgEl('text', {x: cx, y: m.t + ih + 15, 'text-anchor': 'middle', 'font-size': 11.5, fill: muted}, svg);
-                    xl.textContent = cat;
+                    xl.textContent = plain(cat);
                 }
                 var g = svgEl('g', {class: 'lbi-hit'}, svg);
                 svgEl('rect', {x: cx - band / 2, y: m.t, width: band, height: ih, fill: 'transparent'}, g);
@@ -890,11 +923,11 @@ define([], function() {
         head.className = 'lbi-barrow-head';
         var n = document.createElement('span');
         n.className = 'lbi-barrow-name';
-        n.textContent = name;
+        n.textContent = plain(name);
         n.title = name;
         var r = document.createElement('span');
         r.className = fillclass ? 'lbi-muted' : '';
-        r.textContent = right;
+        r.textContent = plain(right);
         head.appendChild(n);
         head.appendChild(r);
         var track = document.createElement('div');
@@ -1076,7 +1109,7 @@ define([], function() {
                     'font-size': small ? 12 : 13.5, 'font-weight': 700, fill: primary, 'dominant-baseline': 'middle'}, g);
                 lines.forEach(function(l, k) {
                     var ts = svgEl('tspan', {x: m.l - 12, dy: k === 0 ? 0 : 14}, lt);
-                    ts.textContent = l;
+                    ts.textContent = plain(l);
                 });
 
                 // Soft zone track.
@@ -1238,7 +1271,7 @@ define([], function() {
                     fill: muted, 'dominant-baseline': 'middle'}, g);
                 lines.forEach(function(l, k) {
                     var ts = svgEl('tspan', {x: m.l - 10, dy: k === 0 ? 0 : 13}, lt);
-                    ts.textContent = l;
+                    ts.textContent = plain(l);
                 });
                 // Soft track.
                 svgEl('rect', {x: m.l, y: cy - th / 2, width: iw, height: th, rx: Math.min(10, th / 2), fill: primary,

@@ -775,7 +775,7 @@ class metrics {
             ],
         ];
         foreach ($perlp as $lpid => $c) {
-            $chart['categories'][] = format_string($data['paths'][$lpid]);
+            $chart['categories'][] = source::plain($data['paths'][$lpid]);
             $chart['series'][0]['values'][] = $c['n'];
             $chart['series'][1]['values'][] = $c['i'];
             $chart['series'][2]['values'][] = $c['c'];
@@ -1035,9 +1035,9 @@ class metrics {
         }
         $rank = 0;
         foreach (array_slice($groups, 0, 5) as $g) {
-            $name = isset($comps[$g->compid]) ? format_string($comps[$g->compid]->name) : '#' . $g->compid;
+            $name = isset($comps[$g->compid]) ? source::plain($comps[$g->compid]->name) : '#' . $g->compid;
             if ((int)$g->subcompid && isset($subs[$g->subcompid])) {
-                $name .= ' — ' . format_string($subs[$g->subcompid]->name);
+                $name .= ' — ' . source::plain($subs[$g->subcompid]->name);
             }
             $res['list'][] = [
                 'rank' => ++$rank,
@@ -1113,7 +1113,7 @@ class metrics {
         foreach ($rs as $r) {
             $sid = (int)($r->scaleid ?: $r->fscaleid);
             $scaleids[$sid] = $sid;
-            $rows[] = [(int)$r->userid, (int)$r->competencyid, format_string($r->shortname), (int)$r->grade,
+            $rows[] = [(int)$r->userid, (int)$r->competencyid, source::plain($r->shortname), (int)$r->grade,
                 (int)$r->proficiency, $sid];
         }
         $rs->close();
@@ -1268,7 +1268,7 @@ class metrics {
                                         GROUP BY a.id, a.name
                                         ORDER BY COUNT(1) DESC, a.id", $p->values, 0, 5);
             foreach ($rows as $row) {
-                $res['report']['charts']['bars']['categories'][] = format_string($row->name);
+                $res['report']['charts']['bars']['categories'][] = source::plain($row->name);
                 $res['report']['charts']['bars']['series'][0]['values'][] = round((float)$row->avgscore, 1);
             }
         }

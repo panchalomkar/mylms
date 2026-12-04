@@ -78,6 +78,10 @@
         * @start code
         */-->
         <FIELD NAME="instructor" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="instructortype" TYPE="char" LENGTH="10" NOTNULL="true" DEFAULT="internal" SEQUENCE="false" COMMENT="internal|external trainer"/>
+        <FIELD NAME="extinstructors" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Comma separated external trainer ids (local_bi_ext_trainer)"/>
+        <FIELD NAME="qrattendance" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 = QR based attendance in the course Attendance activity"/>
+        <FIELD NAME="attsessionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Linked attendance_sessions id"/>
         <FIELD NAME="location" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="classroom" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="bu" TYPE="text" NOTNULL="false" SEQUENCE="false"/>

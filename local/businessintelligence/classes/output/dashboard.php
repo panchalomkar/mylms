@@ -66,10 +66,11 @@ class dashboard implements renderable, templatable {
         $fromlist = function(string $name, string $alllabel, array $values, string $current) {
             $opts = [];
             foreach ($values as $value => $label) {
-                $opts[] = ['value' => (string)$value, 'label' => $label, 'selected' => (string)$value === $current];
+                $opts[] = ['value' => (string)$value, 'label' => html_entity_decode((string)$label, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                    'selected' => (string)$value === $current];
             }
             if ($current !== '' && !array_key_exists($current, $values)) {
-                $opts[] = ['value' => $current, 'label' => $current, 'selected' => true];
+                $opts[] = ['value' => $current, 'label' => html_entity_decode($current, ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'selected' => true];
             }
             return ['name' => $name, 'alllabel' => $alllabel, 'label' => $alllabel, 'options' => $opts, 'active' => $current !== ''];
         };
@@ -82,13 +83,33 @@ class dashboard implements renderable, templatable {
         $comps = [];
         if (source::has_table('local_skillgap_comp')) {
             foreach ($DB->get_records('local_skillgap_comp', null, 'name ASC', 'id, name') as $c) {
-                $comps[(string)$c->id] = format_string($c->name);
+                $comps[(string)$c->id] = source::plain($c->name);
             }
         }
         $selects[] = $fromlist('competency', get_string('filter_all_competency', $p), $comps,
             $f->competency ? (string)$f->competency : '');
 
+        $startwday = 1;
+        try {
+            $startwday = (int)\core_calendar\type_factory::get_calendar_instance()->get_starting_weekday();
+        } catch (\Throwable $e) {
+            $startwday = 1;
+        }
+        $calkeys = ['cal_title', 'cal_from', 'cal_to', 'cal_pickdate', 'cal_apply', 'cal_cancel', 'cal_clear', 'cal_prev',
+            'cal_next', 'cal_days', 'cal_day1', 'cal_hint', 'cal_quick', 'cal_today', 'cal_last7', 'cal_last30', 'cal_thismonth',
+            'cal_lastmonth', 'cal_last90', 'cal_thisyear', 'cal_lastyear', 'cal_editrange', 'range_custom'];
+        $calstrings = [];
+        foreach ($calkeys as $k) {
+            $calstrings[$k] = get_string($k, $p);
+        }
+        $calstrings['startwday'] = $startwday;
+        $calstrings['lang'] = str_replace('_', '-', current_language());
+        $calstrings['today'] = userdate(time(), '%Y-%m-%d');
+        $calstrings['from'] = $f->range === 'custom' ? $f->from : '';
+        $calstrings['to'] = $f->range === 'custom' ? $f->to : '';
+
         return [
+            'calconfig' => json_encode($calstrings),
             'selects' => $selects,
             'count' => $f->active_count(),
             'iconfilter' => icons::svg('sliders-horizontal'),
@@ -113,7 +134,7 @@ class dashboard implements renderable, templatable {
             'iconpdf' => icons::svg('file-text'),
             'iconarrow' => icons::svg('arrow-right'),
             'icontrend' => icons::svg('trending-up'),
-            'company' => format_string(get_site()->fullname),
+            'company' => source::plain(get_site()->fullname),
         ];
     }
 }

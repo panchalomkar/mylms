@@ -1,0 +1,39 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_myoverview/placeholders
+
+    This template renders the loading placeholders for the myoverview block.
+
+    Example context (json):
+    {}
+}}
+<div data-region="loading-placeholder-content" aria-hidden="true">
+    {{#cards}}
+    <div class="rc-grid">
+        <div class="rc-skcard"><div class="rc-sk rc-sk-media"></div><div class="rc-sk-body"><div class="rc-sk rc-skline" style="width:70%;height:14px"></div><div class="rc-sk rc-skline" style="width:40%"></div><div class="rc-sk rc-skline" style="width:55%"></div><div class="rc-sk rc-skline" style="width:100%;height:6px"></div><div class="rc-sk rc-skbtn"></div></div></div>
+        <div class="rc-skcard"><div class="rc-sk rc-sk-media"></div><div class="rc-sk-body"><div class="rc-sk rc-skline" style="width:70%;height:14px"></div><div class="rc-sk rc-skline" style="width:40%"></div><div class="rc-sk rc-skline" style="width:55%"></div><div class="rc-sk rc-skline" style="width:100%;height:6px"></div><div class="rc-sk rc-skbtn"></div></div></div>
+        <div class="rc-skcard"><div class="rc-sk rc-sk-media"></div><div class="rc-sk-body"><div class="rc-sk rc-skline" style="width:70%;height:14px"></div><div class="rc-sk rc-skline" style="width:40%"></div><div class="rc-sk rc-skline" style="width:55%"></div><div class="rc-sk rc-skline" style="width:100%;height:6px"></div><div class="rc-sk rc-skbtn"></div></div></div>
+    </div>
+    {{/cards}}
+    {{#list}}
+    <ul class="list-group"><li class="list-group-item d-flex align-items-center" style="gap:12px;border-radius:10px;margin-bottom:8px"><div class="rc-sk" style="width:64px;height:48px"></div><div style="flex:1;display:flex;flex-direction:column;gap:8px"><div class="rc-sk rc-skline" style="width:45%"></div><div class="rc-sk rc-skline" style="width:25%"></div></div></li><li class="list-group-item d-flex align-items-center" style="gap:12px;border-radius:10px;margin-bottom:8px"><div class="rc-sk" style="width:64px;height:48px"></div><div style="flex:1;display:flex;flex-direction:column;gap:8px"><div class="rc-sk rc-skline" style="width:45%"></div><div class="rc-sk rc-skline" style="width:25%"></div></div></li><li class="list-group-item d-flex align-items-center" style="gap:12px;border-radius:10px;margin-bottom:8px"><div class="rc-sk" style="width:64px;height:48px"></div><div style="flex:1;display:flex;flex-direction:column;gap:8px"><div class="rc-sk rc-skline" style="width:45%"></div><div class="rc-sk rc-skline" style="width:25%"></div></div></li><li class="list-group-item d-flex align-items-center" style="gap:12px;border-radius:10px;margin-bottom:8px"><div class="rc-sk" style="width:64px;height:48px"></div><div style="flex:1;display:flex;flex-direction:column;gap:8px"><div class="rc-sk rc-skline" style="width:45%"></div><div class="rc-sk rc-skline" style="width:25%"></div></div></li></ul>
+    {{/list}}
+    {{#summary}}
+    <ul class="list-group"><li class="list-group-item d-flex align-items-center" style="gap:12px;border-radius:10px;margin-bottom:8px"><div class="rc-sk" style="width:64px;height:48px"></div><div style="flex:1;display:flex;flex-direction:column;gap:8px"><div class="rc-sk rc-skline" style="width:45%"></div><div class="rc-sk rc-skline" style="width:25%"></div></div></li><li class="list-group-item d-flex align-items-center" style="gap:12px;border-radius:10px;margin-bottom:8px"><div class="rc-sk" style="width:64px;height:48px"></div><div style="flex:1;display:flex;flex-direction:column;gap:8px"><div class="rc-sk rc-skline" style="width:45%"></div><div class="rc-sk rc-skline" style="width:25%"></div></div></li><li class="list-group-item d-flex align-items-center" style="gap:12px;border-radius:10px;margin-bottom:8px"><div class="rc-sk" style="width:64px;height:48px"></div><div style="flex:1;display:flex;flex-direction:column;gap:8px"><div class="rc-sk rc-skline" style="width:45%"></div><div class="rc-sk rc-skline" style="width:25%"></div></div></li><li class="list-group-item d-flex align-items-center" style="gap:12px;border-radius:10px;margin-bottom:8px"><div class="rc-sk" style="width:64px;height:48px"></div><div style="flex:1;display:flex;flex-direction:column;gap:8px"><div class="rc-sk rc-skline" style="width:45%"></div><div class="rc-sk rc-skline" style="width:25%"></div></div></li></ul>
+    {{/summary}}
+</div>

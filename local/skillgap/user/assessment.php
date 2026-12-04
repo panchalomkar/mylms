@@ -36,6 +36,33 @@ if ($action === 'submit' && confirm_sesskey()) {
         'Assessment submitted! Your scores have been recorded.',
         null, \core\output\notification::NOTIFY_SUCCESS);
 }
+// Block re-attempt when the user is already COMPETENT (>=80%) in this assessment.
+$sg_latest = $DB->get_record_sql(
+    "SELECT id FROM {local_skillgap_attempt}
+      WHERE userid = :uid AND assessmentid = :aid AND status = 'completed'
+      ORDER BY timecreated DESC LIMIT 1",
+    ['uid' => $USER->id, 'aid' => $assessmentid]
+);
+if ($sg_latest) {
+    $sg_correct = (int)($DB->get_field_sql(
+        "SELECT SUM(iscorrect) FROM {local_skillgap_response} WHERE attemptid = :aid",
+        ['aid' => $sg_latest->id]) ?? 0);
+    $sg_total = (int)$DB->count_records_sql(
+        "SELECT COUNT(q.id)
+           FROM {local_skillgap_question} q
+           JOIN {local_skillgap_assess_comp} ac ON ac.compid = q.compid
+          WHERE ac.assessmentid = :aid
+            AND ((ac.comp_type = 'main' AND (q.subcompid IS NULL OR q.subcompid = 0))
+              OR (ac.comp_type IN ('sub','subsub') AND q.subcompid = ac.subcompid))",
+        ['aid' => $assessmentid]);
+    $sg_pct = $sg_total > 0 ? round($sg_correct / $sg_total * 100) : 0;
+    if ($sg_pct >= 80) {
+        redirect(new moodle_url('/local/skillgap/user/dashboard.php'),
+            'You are already competent in this assessment. Re-attempt is not allowed.',
+            null, \core\output\notification::NOTIFY_INFO);
+    }
+}
+
 $data     = \local_skillgap\local\helper::take_assessment_data($assessmentid, $USER->id);
 $renderer = $PAGE->get_renderer('local_skillgap');
 echo $OUTPUT->header();

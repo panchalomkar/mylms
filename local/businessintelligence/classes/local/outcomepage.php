@@ -20,8 +20,12 @@ namespace local_businessintelligence\local;
  * Learning & Performance Intelligence: LMS learning performance next to external business performance (KPIs fed by
  * API or CSV into local_bi_kpi_value) before and after training. Department -> Designation -> User + outcome popup.
  *
- *  - Enrolled: learners with a course assignment in the period. Trained: learners with a course completion in the
- *    period; the latest completion is "the training" (course + training month).
+ *  - Enrolled: learners with a course assignment in the period (or enrolled in a KPI-mapped course). Trained: learners
+ *    who completed every LMS course mapped to the KPIs of their department + designation; without mapped courses,
+ *    learners with a course completion in the period. The latest of those completions is "the training". Untrained =
+ *    enrolled but not trained (popup: status, pending courses -> course progress -> activity progress).
+ *  - With outcome data: trained learners with pre- and post-training values for a KPI; the rest are pending (popup
+ *    shows which value is missing).
  *  - Pre-training value of a KPI: average of the N months before the training month; post-training: average of the
  *    N months after it (N = "KPI comparison months" setting). Change % = (post - pre) / |pre|, sign flipped for KPIs
  *    where lower is better. A learner's performance change = average change of their KPIs.
@@ -57,8 +61,12 @@ class outcomepage extends analysis {
         if (!has_capability('local/businessintelligence:managedata', \context_system::instance())) {
             return [];
         }
-        return [['url' => (new \moodle_url('/local/businessintelligence/trainerdata.php', ['tab' => 'kpi']))->out(false),
-            'label' => self::s('td_kpi_upload'), 'icon' => 'upload']];
+        return [
+            ['url' => (new \moodle_url('/local/businessintelligence/performanceconfig.php', ['tab' => 'learning']))->out(false),
+                'label' => self::s('pc_tab_learning'), 'icon' => 'settings'],
+            ['url' => (new \moodle_url('/local/businessintelligence/performanceconfig.php', ['tab' => 'kpi']))->out(false),
+                'label' => self::s('pc_tab_kpi'), 'icon' => 'upload'],
+        ];
     }
 
     /**
@@ -67,15 +75,8 @@ class outcomepage extends analysis {
      * @return array component => weight
      */
     public static function weights(): array {
-        $w = array_fill_keys(self::COMPONENTS, 0);
-        $raw = (string)source::config('lsweights', 'assessment:40,assignment:20,roleplay:20,scorm:0,ojt:20,skillgap:0');
-        foreach (explode(',', $raw) as $part) {
-            [$k, $v] = array_map('trim', explode(':', $part) + [1 => 0]);
-            if (isset($w[$k])) {
-                $w[$k] = max(0, (float)$v);
-            }
-        }
-        return $w;
+        // Learning Performance Configuration (performanceconfig.php); 0 = component disabled.
+        return kpiconfig::weights();
     }
 
     /**
@@ -116,6 +117,35 @@ class outcomepage extends analysis {
             $out[$uid]['ctime'] = (int)$r->timecompleted;
         }
         $rs->close();
+        // KPI-mapped courses: a learner whose department + designation KPIs map LMS courses is trained only when every
+        // mapped course is completed (by the end of the period); the last of those completions is "the training".
+        $req = $this->required_courses($pop);
+        if ($req) {
+            [$done, $enr] = $this->req_status($req);
+            $cnames = $this->coursenames(array_merge(...array_values($req)));
+            foreach ($req as $uid => $cids) {
+                $got = array_intersect_key($done[$uid] ?? [], array_flip($cids));
+                if (!$got && empty($enr[$uid]) && empty($out[$uid]['enrolled'])) {
+                    continue;
+                }
+                $out[$uid]['enrolled'] = true;
+                $out[$uid]['req'] = $cids;
+                if (count($got) === count($cids)) {
+                    arsort($got);
+                    $last = (int)array_key_first($got);
+                    $out[$uid]['trained'] = true;
+                    $out[$uid]['courseid'] = $last;
+                    $out[$uid]['course'] = $cnames[$last] ?? '';
+                    $out[$uid]['ctime'] = (int)reset($got);
+                    $out[$uid]['courseids'] = array_map('intval', $cids);
+                } else {
+                    $out[$uid]['trained'] = false;
+                    $out[$uid]['courseid'] = 0;
+                    $out[$uid]['course'] = '';
+                    $out[$uid]['ctime'] = 0;
+                }
+            }
+        }
         $trained = array_keys(array_filter($out, function($u) {
             return !empty($u['trained']);
         }));
@@ -123,54 +153,112 @@ class outcomepage extends analysis {
         // Learning score components.
         $scores = $this->component_scores($out, $trained);
         $weights = self::weights();
-        // External KPIs.
-        $kpis = $this->kpi_values($trained);
-        $months = max(1, (int)source::config('kpimonths', 2));
-        foreach ($out as $uid => &$u) {
-            $u += ['enrolled' => false, 'trained' => false, 'course' => '', 'courseid' => 0, 'ctime' => 0];
-            $u['scores'] = $scores[$uid] ?? [];
-            $sum = $wsum = 0;
-            foreach ($weights as $c => $w) {
-                if ($w > 0 && isset($u['scores'][$c])) {
-                    $sum += $w * $u['scores'][$c];
-                    $wsum += $w;
-                }
+        // External KPIs: the KPIs configured for the learner's department + designation (External Business KPI
+        // Configuration); learners of a group without configuration keep any KPI values they have.
+        $kpis = kpiconfig::measurements($trained);
+        $alldefs = [];
+        foreach ($trained as $uid) {
+            foreach (kpiconfig::defs($pop[$uid]->department ?? '', $pop[$uid]->designation ?? '') as $id => $def) {
+                $alldefs[$id] = $def;
             }
-            $u['score'] = $wsum ? round($sum / $wsum, 1) : null;
+        }
+        $mapped = kpiconfig::mapped_completions($alldefs, $trained);
+        foreach ($out as $uid => &$u) {
+            $u += ['enrolled' => false, 'trained' => false, 'course' => '', 'courseid' => 0, 'ctime' => 0, 'req' => []];
+            $u['scores'] = $scores[$uid] ?? [];
+            $u['score'] = self::weighted($u['scores'], $weights);
             $u['kpis'] = [];
             $u['change'] = null;
             $u['outcome'] = $u['trained'] ? 'pending' : 'nottrained';
-            if (!$u['trained'] || empty($kpis[$uid])) {
+            if (!$u['trained']) {
                 continue;
             }
-            $tm = date('Y-m', $u['ctime']);
-            $before = $after = [];
-            for ($i = 1; $i <= $months; $i++) {
-                $before[] = date('Y-m', strtotime("-{$i} month", strtotime($tm . '-01')));
-                $after[] = date('Y-m', strtotime("+{$i} month", strtotime($tm . '-01')));
-            }
+            $defs = kpiconfig::defs($pop[$uid]->department ?? '', $pop[$uid]->designation ?? '');
             $changes = [];
-            foreach ($kpis[$uid] as $name => $k) {
-                $pre = array_intersect_key($k['values'], array_flip($before));
-                $post = array_intersect_key($k['values'], array_flip($after));
-                $row = ['unit' => $k['unit'], 'source' => $k['source'], 'direction' => $k['direction'],
-                    'pre' => $pre ? array_sum($pre) / count($pre) : null, 'post' => $post ? array_sum($post) / count($post) : null,
-                    'change' => null];
-                if ($row['pre'] !== null && $row['post'] !== null && (float)$row['pre'] != 0.0) {
-                    $c = ($row['post'] - $row['pre']) * 100 / abs($row['pre']);
-                    $row['change'] = round($k['direction'] === 'lower' ? -$c : $c, 1);
-                    $changes[] = $row['change'];
+            if ($defs) {
+                foreach ($defs as $def) {
+                    $m = $kpis[$uid][$def->name] ?? null;
+                    $ttime = $mapped[$uid][(int)$def->id] ?? (int)$u['ctime'];
+                    [$pre, $post, $pp, $po] = kpiconfig::prepost($m, $ttime);
+                    $row = ['unit' => $def->unit, 'source' => $m['source'] ?? \core_text::strtoupper($def->datasource),
+                        'direction' => $def->direction, 'pre' => $pre, 'post' => $post, 'target' => $def->target !== null ?
+                        (float)$def->target : null, 'preperiods' => $pp, 'postperiods' => $po, 'ttime' => $ttime,
+                        'change' => kpiconfig::change($pre, $post, $def->direction)];
+                    $row['achievement'] = kpiconfig::achievement($post, $row['target'], $def->direction);
+                    if ($row['change'] !== null) {
+                        $changes[] = $row['change'];
+                    }
+                    $u['kpis'][$def->name] = $row;
                 }
-                $u['kpis'][$name] = $row;
+            } else {
+                foreach ($kpis[$uid] ?? [] as $name => $m) {
+                    [$pre, $post, $pp, $po] = kpiconfig::prepost($m, (int)$u['ctime']);
+                    $row = ['unit' => $m['unit'], 'source' => $m['source'], 'direction' => $m['direction'], 'pre' => $pre,
+                        'post' => $post, 'target' => null, 'achievement' => null, 'preperiods' => $pp, 'postperiods' => $po,
+                        'ttime' => (int)$u['ctime'], 'change' => kpiconfig::change($pre, $post, $m['direction'])];
+                    if ($row['change'] !== null) {
+                        $changes[] = $row['change'];
+                    }
+                    $u['kpis'][$name] = $row;
+                }
             }
             if ($changes) {
                 $u['change'] = round(array_sum($changes) / count($changes), 1);
-                $u['outcome'] = $u['change'] > 0 ? 'positive' : 'negative';
+                $u['outcome'] = $u['change'] > 0 ? 'positive' : ($u['change'] < 0 ? 'negative' : 'neutral');
             }
         }
         unset($u);
         $this->data = $out;
         return $out;
+    }
+
+    /**
+     * Overall learning score: weighted average of the enabled components that have a score.
+     *
+     * @param array $scores component => pct
+     * @param array $weights component => weight
+     * @return float|null
+     */
+    public static function weighted(array $scores, array $weights): ?float {
+        $sum = $wsum = 0;
+        foreach ($weights as $c => $w) {
+            if ($w > 0 && isset($scores[$c])) {
+                $sum += $w * $scores[$c];
+                $wsum += $w;
+            }
+        }
+        return $wsum ? round($sum / $wsum, 1) : null;
+    }
+
+    /**
+     * Learning scores of learners outside a report (configuration preview): components of each learner's latest
+     * course completion, weighted with the configured weights.
+     *
+     * @param filters $f
+     * @param int[] $uids
+     * @return array uid => score|null
+     */
+    public static function scores_for(filters $f, array $uids): array {
+        global $DB;
+        $out = [];
+        if (!$uids) {
+            return $out;
+        }
+        foreach (array_chunk(array_values($uids), 500) as $chunk) {
+            [$in, $params] = $DB->get_in_or_equal($chunk);
+            foreach ($DB->get_records_sql("SELECT id, userid, course, timecompleted FROM {course_completions}
+                                            WHERE timecompleted > 0 AND userid {$in} ORDER BY timecompleted", $params) as $r) {
+                $out[(int)$r->userid] = ['courseid' => (int)$r->course, 'ctime' => (int)$r->timecompleted, 'trained' => true];
+            }
+        }
+        $page = new self($f);
+        $scores = $page->component_scores($out, array_keys($out));
+        $weights = self::weights();
+        $res = [];
+        foreach ($uids as $uid) {
+            $res[$uid] = isset($scores[$uid]) ? self::weighted($scores[$uid], $weights) : null;
+        }
+        return $res;
     }
 
     /**
@@ -199,7 +287,7 @@ class outcomepage extends analysis {
             $acc = [];
             foreach ($rs as $r) {
                 $uid = (int)$r->userid;
-                if ((int)$r->courseid !== ($out[$uid]['courseid'] ?? 0)) {
+                if (!in_array((int)$r->courseid, $out[$uid]['courseids'] ?? [$out[$uid]['courseid'] ?? 0], true)) {
                     continue;
                 }
                 $range = (float)$r->rawgrademax - (float)$r->rawgrademin;
@@ -221,7 +309,7 @@ class outcomepage extends analysis {
                                                  AND s.score_overall IS NOT NULL AND s.userid {$in}", $p->values);
                 foreach ($rs as $r) {
                     $uid = (int)$r->userid;
-                    if ((int)$r->course === ($out[$uid]['courseid'] ?? 0)) {
+                    if (in_array((int)$r->course, $out[$uid]['courseids'] ?? [$out[$uid]['courseid'] ?? 0], true)) {
                         $acc[$uid]['roleplay'][] = (float)$r->score_overall;
                     }
                 }
@@ -283,6 +371,9 @@ class outcomepage extends analysis {
         if ($v === null) {
             return '';
         }
+        if (in_array($unit, kpiconfig::UNITS, true)) {
+            return kpiconfig::fmt($v, $unit);
+        }
         $u = \core_text::strtolower(trim($unit));
         if (in_array($u, ['₹', 'inr', 'rs', 'rupee', 'rupees', '₹ (inr)'], true)) {
             if (abs($v) >= 10000000) {
@@ -308,7 +399,7 @@ class outcomepage extends analysis {
      */
     protected function agg(array $uids): array {
         $d = $this->data();
-        $a = ['enrolled' => 0, 'trained' => 0, 'withdata' => 0, 'pending' => 0, 'positive' => 0, 'ssum' => 0, 'sn' => 0,
+        $a = ['enrolled' => 0, 'trained' => 0, 'untrained' => 0, 'withdata' => 0, 'pending' => 0, 'positive' => 0, 'ssum' => 0, 'sn' => 0,
             'csum' => 0, 'kpis' => []];
         foreach ($uids as $uid) {
             if (!isset($d[$uid])) {
@@ -317,6 +408,7 @@ class outcomepage extends analysis {
             $u = $d[$uid];
             $a['enrolled'] += $u['enrolled'] ? 1 : 0;
             $a['trained'] += $u['trained'] ? 1 : 0;
+            $a['untrained'] += ($u['enrolled'] && !$u['trained']) ? 1 : 0;
             if ($u['score'] !== null && $u['trained']) {
                 $a['ssum'] += $u['score'];
                 $a['sn']++;
@@ -333,7 +425,7 @@ class outcomepage extends analysis {
             }
         }
         return [
-            'enrolled' => $a['enrolled'], 'trained' => $a['trained'], 'withdata' => $a['withdata'], 'pending' => $a['pending'],
+            'enrolled' => $a['enrolled'], 'trained' => $a['trained'], 'untrained' => $a['untrained'], 'withdata' => $a['withdata'], 'pending' => $a['pending'],
             'score' => $a['sn'] ? round($a['ssum'] / $a['sn']) : null,
             'change' => $a['withdata'] ? round($a['csum'] / $a['withdata'], 1) : null,
             'positivepct' => $a['withdata'] ? round($a['positive'] * 100 / $a['withdata'], 1) : null,
@@ -453,7 +545,8 @@ class outcomepage extends analysis {
                     continue;
                 }
                 $rows[] = ['key' => (string)$g, 'name' => self::keyname($g), 'kpinames' => implode(' · ', $a['kpis']),
-                    'enrolled' => $a['enrolled'], 'trained' => $a['trained'], 'score' => $a['score'],
+                    'enrolled' => $a['enrolled'], 'trained' => $a['trained'], 'untrained' => $a['untrained'],
+                    'score' => $a['score'],
                     'withdata' => $a['withdata'], 'pending' => $a['pending'], 'change' => $a['change'],
                     'positivepct' => $a['positivepct']];
             }
@@ -473,12 +566,16 @@ class outcomepage extends analysis {
                 'table' => [
                     'title' => $title, 'info' => self::s('an_outcome_table_info'), 'bands' => $bands,
                     'columns' => [
-                        self::col('name', $path ? 'lp_col_designation' : 'lp_col_department', 'name', ['sub' => 'kpinames']),
+                        ['info' => self::s($path ? 'an_outcome_col_desig_info' : 'an_outcome_col_dept_info')] +
+                            self::col('name', $path ? 'lp_col_designation' : 'lp_col_department', 'name', ['sub' => 'kpinames']),
                         self::col('enrolled', 'an_outcome_col_enrolled', 'num', ['band' => 'lms']),
                         self::col('trained', 'an_outcome_col_trained', 'num', ['band' => 'lms']),
+                        self::col('untrained', 'an_outcome_col_untrained', 'num', ['band' => 'lms', 'link' => 'untrained',
+                            'nolinkzero' => true]),
                         self::col('score', 'an_outcome_col_score', 'num', ['band' => 'lms']),
                         self::col('withdata', 'an_outcome_col_withdata', 'num', ['band' => 'ext']),
-                        self::col('pending', 'an_outcome_col_pending', 'num', ['band' => 'ext']),
+                        self::col('pending', 'an_outcome_col_pending', 'num', ['band' => 'ext', 'link' => 'pending',
+                            'nolinkzero' => true]),
                         self::col('change', 'an_outcome_col_change', 'signed', ['band' => 'ext']),
                         self::col('positivepct', 'an_outcome_positivepct', 'pct', ['band' => 'ext']),
                         self::actioncol('next', 'lp_viewmore'),
@@ -619,6 +716,538 @@ class outcomepage extends analysis {
     }
 
     /**
+     * LMS courses mapped to the KPIs of each learner's department + designation.
+     *
+     * @param array $pop population
+     * @return array uid => courseid[] (learners of groups without mapped courses are left out)
+     */
+    protected function required_courses(array $pop): array {
+        $valid = kpiconfig::course_options();
+        $bygroup = [];
+        $out = [];
+        foreach ($pop as $uid => $u) {
+            $g = kpiconfig::gkey($u->department ?? '', $u->designation ?? '');
+            if (!isset($bygroup[$g])) {
+                $ids = [];
+                foreach (kpiconfig::defs($u->department ?? '', $u->designation ?? '') as $def) {
+                    foreach (kpiconfig::decode_courses($def->courses) as $c) {
+                        if (isset($valid[$c['id']])) {
+                            $ids[$c['id']] = $c['id'];
+                        }
+                    }
+                }
+                $bygroup[$g] = array_values($ids);
+            }
+            if ($bygroup[$g]) {
+                $out[(int)$uid] = $bygroup[$g];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Completions (by the end of the period) and active enrolments of learners in their mapped courses.
+     *
+     * @param array $req uid => courseid[]
+     * @return array [uid => [courseid => timecompleted], uid => true (enrolled in a mapped course)]
+     */
+    protected function req_status(array $req): array {
+        global $DB;
+        $done = $enr = [];
+        $cids = array_values(array_unique(array_merge(...array_values($req))));
+        foreach (array_chunk(array_keys($req), 500) as $chunk) {
+            $p = new params();
+            $uin = $p->in($chunk);
+            $cin = $p->in($cids);
+            $rs = $DB->get_recordset_sql("SELECT id, userid, course, timecompleted FROM {course_completions}
+                                           WHERE timecompleted > 0 AND timecompleted <= " . $p->add($this->we) . "
+                                             AND userid {$uin} AND course {$cin}", $p->values);
+            foreach ($rs as $r) {
+                $done[(int)$r->userid][(int)$r->course] = (int)$r->timecompleted;
+            }
+            $rs->close();
+            $p = new params();
+            $uin = $p->in($chunk);
+            $cin = $p->in($cids);
+            $rs = $DB->get_recordset_sql("SELECT ue.id, ue.userid, e.courseid
+                                            FROM {user_enrolments} ue
+                                            JOIN {enrol} e ON e.id = ue.enrolid
+                                           WHERE ue.status = 0 AND e.status = 0 AND ue.userid {$uin} AND e.courseid {$cin}",
+                $p->values);
+            foreach ($rs as $r) {
+                if (in_array((int)$r->courseid, $req[(int)$r->userid] ?? [], true)) {
+                    $enr[(int)$r->userid] = true;
+                }
+            }
+            $rs->close();
+        }
+        return [$done, $enr];
+    }
+
+    /**
+     * Course full names.
+     *
+     * @param int[] $ids
+     * @return array id => name
+     */
+    protected function coursenames(array $ids): array {
+        global $DB;
+        $out = [];
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            foreach ($DB->get_records_list('course', 'id', $chunk, '', 'id, fullname') as $c) {
+                $out[(int)$c->id] = self::txt($c->fullname);
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Courses a learner is measured on: the courses mapped to the KPIs of their department + designation, otherwise
+     * the courses they are actively enrolled in.
+     *
+     * @param int $uid
+     * @return array [courseid[], mapped bool]
+     */
+    protected function user_courses(int $uid): array {
+        global $DB;
+        $x = $this->data()[$uid] ?? null;
+        if ($x && $x['req']) {
+            return [$x['req'], true];
+        }
+        $ids = $DB->get_fieldset_sql("SELECT DISTINCT e.courseid
+                                        FROM {user_enrolments} ue
+                                        JOIN {enrol} e ON e.id = ue.enrolid
+                                       WHERE ue.userid = ? AND ue.status = 0 AND e.status = 0 AND e.courseid <> ?",
+            [$uid, SITEID]);
+        return [array_map('intval', $ids), false];
+    }
+
+    /**
+     * Progress of learners in courses.
+     *
+     * @param array $map uid => courseid[]
+     * @return array uid => courseid => [status completed|inprogress|notstarted|notenrolled, completed (time),
+     *         total, done, started]
+     */
+    protected function progress(array $map): array {
+        global $DB;
+        $out = [];
+        $cids = $map ? array_values(array_unique(array_merge(...array_values($map)))) : [];
+        if (!$cids) {
+            return $out;
+        }
+        // Activities with completion tracking per course.
+        $p = new params();
+        $cin = $p->in($cids);
+        $totals = $DB->get_records_sql_menu("SELECT course, COUNT(1) FROM {course_modules}
+                                              WHERE course {$cin} AND completion > 0 AND visible = 1
+                                                AND deletioninprogress = 0
+                                           GROUP BY course", $p->values);
+        $hasviewed = source::has_table('course_modules_viewed');
+        foreach (array_chunk(array_keys($map), 300) as $chunk) {
+            $acc = [];
+            $p = new params();
+            $uin = $p->in($chunk);
+            $cin = $p->in($cids);
+            foreach ($DB->get_recordset_sql("SELECT id, userid, course, timecompleted FROM {course_completions}
+                                              WHERE timecompleted > 0 AND userid {$uin} AND course {$cin}", $p->values) as $r) {
+                $acc[(int)$r->userid][(int)$r->course]['completed'] = (int)$r->timecompleted;
+            }
+            $p = new params();
+            $uin = $p->in($chunk);
+            $cin = $p->in($cids);
+            foreach ($DB->get_recordset_sql("SELECT ue.id, ue.userid, e.courseid FROM {user_enrolments} ue
+                                               JOIN {enrol} e ON e.id = ue.enrolid
+                                              WHERE ue.status = 0 AND e.status = 0 AND ue.userid {$uin}
+                                                AND e.courseid {$cin}", $p->values) as $r) {
+                $acc[(int)$r->userid][(int)$r->courseid]['enrolled'] = true;
+            }
+            $p = new params();
+            $uin = $p->in($chunk);
+            $cin = $p->in($cids);
+            foreach ($DB->get_recordset_sql("SELECT cmc.id, cmc.userid, cm.course, cmc.completionstate
+                                               FROM {course_modules_completion} cmc
+                                               JOIN {course_modules} cm ON cm.id = cmc.coursemoduleid
+                                              WHERE cmc.userid {$uin} AND cm.course {$cin} AND cm.completion > 0
+                                                AND cm.visible = 1 AND cm.deletioninprogress = 0", $p->values) as $r) {
+                $a = &$acc[(int)$r->userid][(int)$r->course];
+                $a['started'] = true;
+                if ((int)$r->completionstate > 0) {
+                    $a['done'] = ($a['done'] ?? 0) + 1;
+                }
+                unset($a);
+            }
+            $p = new params();
+            $uin = $p->in($chunk);
+            $cin = $p->in($cids);
+            foreach ($DB->get_recordset_sql("SELECT id, userid, courseid FROM {user_lastaccess}
+                                              WHERE userid {$uin} AND courseid {$cin}", $p->values) as $r) {
+                $acc[(int)$r->userid][(int)$r->courseid]['started'] = true;
+            }
+            if ($hasviewed) {
+                $p = new params();
+                $uin = $p->in($chunk);
+                $cin = $p->in($cids);
+                foreach ($DB->get_recordset_sql("SELECT DISTINCT v.userid, cm.course
+                                                   FROM {course_modules_viewed} v
+                                                   JOIN {course_modules} cm ON cm.id = v.coursemoduleid
+                                                  WHERE v.userid {$uin} AND cm.course {$cin}", $p->values) as $r) {
+                    $acc[(int)$r->userid][(int)$r->course]['started'] = true;
+                }
+            }
+            foreach ($chunk as $uid) {
+                foreach ($map[$uid] as $cid) {
+                    $a = $acc[$uid][$cid] ?? [];
+                    $total = (int)($totals[$cid] ?? 0);
+                    $done = min($total, (int)($a['done'] ?? 0));
+                    if (!empty($a['completed'])) {
+                        $status = 'completed';
+                        $done = $total;
+                    } else if (empty($a['enrolled'])) {
+                        $status = 'notenrolled';
+                    } else if ($done > 0 || !empty($a['started'])) {
+                        $status = 'inprogress';
+                    } else {
+                        $status = 'notstarted';
+                    }
+                    $out[$uid][$cid] = ['status' => $status, 'completed' => (int)($a['completed'] ?? 0), 'total' => $total,
+                        'done' => $done];
+                }
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Members of the group a popup was opened for (Department level: key = department; Designation level: key =
+     * designation of path[0]).
+     *
+     * @param array $path
+     * @param string $key
+     * @return array
+     */
+    protected function groupmembers(array $path, string $key): array {
+        return $path ? $this->members($path[0], $key) : $this->members($key);
+    }
+
+    /**
+     * Status badge.
+     *
+     * @param string $status completed|inprogress|notstarted|notenrolled
+     * @return array
+     */
+    protected static function statusbadge(string $status): array {
+        $tone = ['completed' => 'completed', 'inprogress' => 'inprogress', 'notstarted' => 'notstarted',
+            'notenrolled' => 'overdue'][$status];
+        return self::badge(self::s('an_outcome_st_' . $status), $tone);
+    }
+
+    /**
+     * Untrained users of a department / designation: status and pending courses.
+     *
+     * @param array $path
+     * @param string $key
+     * @return array
+     */
+    protected function untrainedpopup(array $path, string $key): array {
+        $members = $this->groupmembers($path, $key);
+        $d = $this->data();
+        $map = $mapped = [];
+        foreach ($members as $uid => $u) {
+            $x = $d[$uid] ?? null;
+            if (!$x || !$x['enrolled'] || $x['trained']) {
+                continue;
+            }
+            [$map[$uid], $mapped[$uid]] = $this->user_courses($uid);
+        }
+        $prog = $this->progress($map);
+        $idnumbers = $this->idnumbers(array_keys($map));
+        $counts = ['inprogress' => 0, 'notstarted' => 0, 'notenrolled' => 0];
+        $rows = [];
+        $reqnames = [];
+        foreach ($map as $uid => $cids) {
+            $st = array_column($prog[$uid] ?? [], 'status');
+            $completed = count(array_keys($st, 'completed'));
+            $pendingc = count($cids) - $completed;
+            if ($completed || in_array('inprogress', $st, true)) {
+                $status = 'inprogress';
+            } else if ($st && count(array_keys($st, 'notenrolled')) === count($st)) {
+                $status = 'notenrolled';
+            } else {
+                $status = 'notstarted';
+            }
+            $counts[$status]++;
+            if ($mapped[$uid]) {
+                $reqnames += array_flip($cids);
+            }
+            $u = $members[$uid];
+            $rows[] = ['c' => [['t' => $u->fullname, 'bold' => true, 'sub' => $idnumbers[$uid] ?? ''], self::statusbadge($status),
+                (string)count($cids), (string)$completed,
+                $pendingc ? ['t' => (string)$pendingc, 'pop' => 'ucourses', 'key' => (string)$uid, 'name' => $u->fullname] : '0'],
+                'f' => ['status' => $status], 'sort' => $u->fullname];
+        }
+        usort($rows, function($a, $b) {
+            return strcmp($a['sort'], $b['sort']);
+        });
+        foreach ($rows as &$r) {
+            unset($r['sort']);
+        }
+        unset($r);
+        $names = $this->coursenames(array_keys($reqnames));
+        $group = $path ? self::keyname($path[0]) . ' · ' . self::keyname($key) : self::keyname($key);
+        return [
+            'title' => self::s('an_outcome_untrainedpopup', $group),
+            'info' => self::s('an_outcome_col_untrained_info'),
+            'desc' => $names ? self::s('an_outcome_mappedcourses', implode(', ', $names)) : '',
+            'stats' => [
+                ['label' => self::s('an_outcome_col_untrained'), 'value' => (string)count($rows), 'icon' => 'untrained',
+                    'tone' => 'primary'],
+                ['label' => self::s('an_outcome_st_notstarted'), 'value' => (string)$counts['notstarted'], 'icon' => 'notstarted',
+                    'tone' => 'muted'],
+                ['label' => self::s('an_outcome_st_inprogress'), 'value' => (string)$counts['inprogress'], 'icon' => 'inprogress',
+                    'tone' => 'accent'],
+                ['label' => self::s('an_outcome_st_notenrolled'), 'value' => (string)$counts['notenrolled'],
+                    'icon' => 'notenrolled', 'tone' => 'destructive'],
+            ],
+            'chips' => ['field' => 'status', 'items' => array_values(array_filter(array_map(function($k) use ($counts) {
+                return $counts[$k] ? ['value' => $k, 'label' => self::s('an_outcome_st_' . $k)] : null;
+            }, array_keys($counts))))],
+            'table' => ['heads' => [['label' => self::s('lp_col_user')], ['label' => self::s('an_outcome_status')],
+                ['label' => self::s('an_outcome_reqcourses'), 'cls' => 'is-num'],
+                ['label' => self::s('an_outcome_completedcourses'), 'cls' => 'is-num'],
+                ['label' => self::s('an_outcome_pendingcourses'), 'info' => self::s('an_outcome_pendingcourses_info'),
+                    'cls' => 'is-num']],
+                'rows' => $rows],
+        ];
+    }
+
+    /**
+     * One learner's courses with status and activity progress.
+     *
+     * @param int $uid
+     * @return array
+     */
+    protected function coursespopup(int $uid): array {
+        $members = $this->population();
+        if (!isset($members[$uid])) {
+            throw new \moodle_exception('invaliduser');
+        }
+        [$cids, $mapped] = $this->user_courses($uid);
+        $prog = $this->progress([$uid => $cids])[$uid] ?? [];
+        $names = $this->coursenames($cids);
+        $counts = ['completed' => 0, 'inprogress' => 0, 'notstarted' => 0, 'notenrolled' => 0];
+        $acts = $done = 0;
+        $rows = [];
+        foreach ($cids as $cid) {
+            $c = $prog[$cid] ?? ['status' => 'notenrolled', 'completed' => 0, 'total' => 0, 'done' => 0];
+            $counts[$c['status']]++;
+            $acts += $c['total'];
+            $done += $c['done'];
+            $name = $names[$cid] ?? ('#' . $cid);
+            $rows[] = ['c' => [['t' => $name, 'pop' => 'uactivities', 'key' => $uid . '-' . $cid, 'name' => $name, 'arrow' => true],
+                self::statusbadge($c['status']), $c['done'] . ' / ' . $c['total'], (string)($c['total'] - $c['done']),
+                $c['total'] ? self::p($c['done'] * 100 / $c['total'], 0) : '—',
+                $c['completed'] ? userdate($c['completed'], '%d %b %Y') : '—'],
+                'f' => ['status' => $c['status']], 'order' => ['completed' => 3, 'inprogress' => 1, 'notstarted' => 2,
+                    'notenrolled' => 2][$c['status']], 'sort' => $name];
+        }
+        usort($rows, function($a, $b) {
+            return [$a['order'], $a['sort']] <=> [$b['order'], $b['sort']];
+        });
+        foreach ($rows as &$r) {
+            unset($r['order'], $r['sort']);
+        }
+        unset($r);
+        $profile = $this->profilecard($uid);
+        $profile['meta'] = implode(' · ', array_filter([$this->idnumbers([$uid])[$uid] ?? '', $profile['meta']]));
+        $chips = [];
+        foreach ($counts as $k => $n) {
+            if ($n) {
+                $chips[] = ['value' => $k, 'label' => self::s('an_outcome_st_' . $k)];
+            }
+        }
+        return [
+            'title' => self::s('an_outcome_coursespopup', $members[$uid]->fullname),
+            'desc' => self::s($mapped ? 'an_outcome_courses_mapped' : 'an_outcome_courses_enrolled'),
+            'profile' => $profile,
+            'stats' => [
+                ['label' => self::s('an_outcome_totalcourses'), 'value' => (string)count($cids), 'icon' => 'enrolled'],
+                ['label' => self::s('an_outcome_st_notstarted'), 'value' => (string)($counts['notstarted'] +
+                    $counts['notenrolled']), 'icon' => 'notstarted', 'tone' => 'muted'],
+                ['label' => self::s('an_outcome_st_inprogress'), 'value' => (string)$counts['inprogress'], 'icon' => 'inprogress',
+                    'tone' => 'accent'],
+                ['label' => self::s('an_outcome_totalactivities'), 'value' => (string)$acts, 'icon' => 'activities',
+                    'tone' => 'info'],
+                ['label' => self::s('an_outcome_completedactivities'), 'value' => (string)$done, 'icon' => 'completed',
+                    'tone' => 'success'],
+                ['label' => self::s('an_outcome_pendingactivities'), 'value' => (string)($acts - $done), 'icon' => 'hours',
+                    'tone' => 'destructive'],
+            ],
+            'chips' => count($chips) > 1 ? ['field' => 'status', 'items' => $chips] : null,
+            'table' => ['heads' => [['label' => self::s('an_outcome_col_course')], ['label' => self::s('an_outcome_status')],
+                ['label' => self::s('an_outcome_completedactivities'), 'cls' => 'is-num'],
+                ['label' => self::s('an_outcome_pendingactivities'), 'cls' => 'is-num'],
+                ['label' => self::s('an_outcome_progress'), 'cls' => 'is-num'],
+                ['label' => self::s('an_outcome_completedon')]],
+                'rows' => $rows],
+            'note' => self::s('an_outcome_activities_note'),
+        ];
+    }
+
+    /**
+     * Activities of one course for one learner.
+     *
+     * @param int $uid
+     * @param int $cid
+     * @return array
+     */
+    protected function activitiespopup(int $uid, int $cid): array {
+        global $DB, $CFG;
+        require_once($CFG->dirroot . '/course/lib.php');
+        $members = $this->population();
+        [$cids] = $this->user_courses($uid);
+        if (!isset($members[$uid]) || !in_array($cid, $cids, true)) {
+            throw new \moodle_exception('invalidrecord');
+        }
+        $course = get_course($cid);
+        $modinfo = get_fast_modinfo($course, -1);
+        $states = $DB->get_records_sql("SELECT cmc.coursemoduleid, cmc.completionstate, cmc.timemodified
+                                          FROM {course_modules_completion} cmc
+                                          JOIN {course_modules} cm ON cm.id = cmc.coursemoduleid
+                                         WHERE cmc.userid = ? AND cm.course = ?", [$uid, $cid]);
+        $viewed = source::has_table('course_modules_viewed') ? $DB->get_records_sql_menu(
+            "SELECT DISTINCT v.coursemoduleid, 1 FROM {course_modules_viewed} v
+               JOIN {course_modules} cm ON cm.id = v.coursemoduleid
+              WHERE v.userid = ? AND cm.course = ?", [$uid, $cid]) : [];
+        $coursedone = (int)$DB->get_field_select('course_completions', 'timecompleted',
+            'userid = ? AND course = ? AND timecompleted > 0', [$uid, $cid]);
+        $counts = ['completed' => 0, 'inprogress' => 0, 'notstarted' => 0];
+        $rows = [];
+        foreach ($modinfo->get_cms() as $cm) {
+            if (!$cm->completion || !$cm->visible || $cm->deletioninprogress) {
+                continue;
+            }
+            $st = $states[$cm->id] ?? null;
+            if (($st && (int)$st->completionstate > 0) || $coursedone) {
+                $status = 'completed';
+            } else if ($st || isset($viewed[$cm->id])) {
+                $status = 'inprogress';
+            } else {
+                $status = 'notstarted';
+            }
+            $counts[$status]++;
+            $section = $modinfo->get_section_info($cm->sectionnum);
+            $rows[] = ['c' => [['t' => self::txt($cm->get_formatted_name()), 'bold' => true,
+                'sub' => self::txt(get_section_name($course, $section))], self::txt($cm->get_module_type_name()),
+                self::statusbadge($status), ($st && (int)$st->completionstate > 0 && $st->timemodified) ?
+                    userdate($st->timemodified, '%d %b %Y') : '—'],
+                'f' => ['status' => $status]];
+        }
+        $chips = [];
+        foreach ($counts as $k => $n) {
+            if ($n) {
+                $chips[] = ['value' => $k, 'label' => self::s('an_outcome_st_' . $k)];
+            }
+        }
+        $total = count($rows);
+        return [
+            'title' => self::txt($course->fullname),
+            'desc' => self::s('an_outcome_activitiesof', $members[$uid]->fullname),
+            'stats' => [
+                ['label' => self::s('an_outcome_totalactivities'), 'value' => (string)$total, 'icon' => 'activities',
+                    'tone' => 'info'],
+                ['label' => self::s('an_outcome_completedactivities'), 'value' => (string)$counts['completed'],
+                    'icon' => 'completed', 'tone' => 'success'],
+                ['label' => self::s('an_outcome_st_inprogress'), 'value' => (string)$counts['inprogress'], 'icon' => 'inprogress',
+                    'tone' => 'accent'],
+                ['label' => self::s('an_outcome_st_notstarted'), 'value' => (string)$counts['notstarted'], 'icon' => 'notstarted',
+                    'tone' => 'muted'],
+            ],
+            'chips' => count($chips) > 1 ? ['field' => 'status', 'items' => $chips] : null,
+            'table' => ['heads' => [['label' => self::s('an_outcome_activity')], ['label' => self::s('an_outcome_type')],
+                ['label' => self::s('an_outcome_status')], ['label' => self::s('an_outcome_completedon')]],
+                'rows' => $rows],
+            'note' => $total ? '' : self::s('an_outcome_noactivities'),
+        ];
+    }
+
+    /**
+     * Trained users of a department / designation still waiting for pre- or post-training KPI data.
+     *
+     * @param array $path
+     * @param string $key
+     * @return array
+     */
+    protected function pendingpopup(array $path, string $key): array {
+        $members = $this->groupmembers($path, $key);
+        $d = $this->data();
+        $idnumbers = $this->idnumbers(array_keys($members));
+        $rows = [];
+        $users = [];
+        $counts = ['pre' => 0, 'post' => 0, 'both' => 0, 'nokpi' => 0];
+        foreach ($members as $uid => $u) {
+            $x = $d[$uid] ?? null;
+            if (!$x || !$x['trained'] || $x['change'] !== null) {
+                continue;
+            }
+            $users[$uid] = true;
+            $name = ['t' => $u->fullname, 'bold' => true, 'sub' => $idnumbers[$uid] ?? ''];
+            $when = $x['ctime'] ? userdate($x['ctime'], '%d %b %Y') : '—';
+            if (!$x['kpis']) {
+                $counts['nokpi']++;
+                $rows[] = ['c' => [$name, $when, '—', '—', '—', self::badge(self::s('an_outcome_miss_nokpi'), 'notstarted')],
+                    'f' => ['miss' => 'nokpi'], 'sort' => $u->fullname];
+                continue;
+            }
+            foreach ($x['kpis'] as $k => $kv) {
+                $miss = $kv['pre'] === null && $kv['post'] === null ? 'both' : ($kv['pre'] === null ? 'pre' : 'post');
+                $counts[$miss]++;
+                $val = function($v) use ($kv) {
+                    return $v === null ? ['t' => self::s('an_outcome_missing'), 'tone' => 'down'] : self::fmtvalue($v, $kv['unit']);
+                };
+                $rows[] = ['c' => [$name, $when, ['t' => $k, 'bold' => true], $val($kv['pre']), $val($kv['post']),
+                    self::badge(self::s('an_outcome_miss_' . $miss), $miss === 'both' ? 'overdue' : 'inprogress')],
+                    'f' => ['miss' => $miss], 'sort' => $u->fullname];
+            }
+        }
+        usort($rows, function($a, $b) {
+            return strcmp($a['sort'], $b['sort']);
+        });
+        foreach ($rows as &$r) {
+            unset($r['sort']);
+        }
+        unset($r);
+        $chips = [];
+        foreach ($counts as $k => $n) {
+            if ($n) {
+                $chips[] = ['value' => $k, 'label' => self::s('an_outcome_miss_' . $k)];
+            }
+        }
+        $group = $path ? self::keyname($path[0]) . ' · ' . self::keyname($key) : self::keyname($key);
+        $months = max(1, (int)source::config('kpimonths', 2));
+        return [
+            'title' => self::s('an_outcome_pendingpopup', $group),
+            'info' => self::s('an_outcome_col_pending_info'),
+            'stats' => [
+                ['label' => self::s('an_outcome_pendingusers'), 'value' => (string)count($users), 'icon' => 'users'],
+                ['label' => self::s('an_outcome_miss_pre'), 'value' => (string)$counts['pre'], 'icon' => 'data',
+                    'tone' => 'accent'],
+                ['label' => self::s('an_outcome_miss_post'), 'value' => (string)$counts['post'], 'icon' => 'data',
+                    'tone' => 'accent'],
+                ['label' => self::s('an_outcome_miss_both'), 'value' => (string)$counts['both'], 'icon' => 'data',
+                    'tone' => 'destructive'],
+            ],
+            'chips' => count($chips) > 1 ? ['field' => 'miss', 'items' => $chips] : null,
+            'table' => ['heads' => [['label' => self::s('lp_col_user')], ['label' => self::s('an_outcome_trainedon')],
+                ['label' => self::s('an_outcome_kpi')], ['label' => self::s('an_outcome_pretraining')],
+                ['label' => self::s('an_outcome_posttraining')], ['label' => self::s('an_outcome_missingdata')]],
+                'rows' => $rows],
+            'note' => self::s('an_outcome_pending_note', $months),
+        ];
+    }
+
+    /**
      * Training outcome popup.
      *
      * @param string $id
@@ -627,6 +1256,17 @@ class outcomepage extends analysis {
      * @return array
      */
     public function popup(string $id, array $path, string $key): array {
+        switch ($id) {
+            case 'untrained':
+                return $this->untrainedpopup($path, $key);
+            case 'pending':
+                return $this->pendingpopup($path, $key);
+            case 'ucourses':
+                return $this->coursespopup((int)$key);
+            case 'uactivities':
+                [$uid, $cid] = array_map('intval', explode('-', $key . '-0'));
+                return $this->activitiespopup($uid, $cid);
+        }
         $uid = (int)$key;
         $d = $this->data();
         $x = $d[$uid] ?? null;
@@ -654,12 +1294,34 @@ class outcomepage extends analysis {
                 $contribution === null ? '—' : (string)$contribution];
         }
         $kpirows = [];
+        $preperiods = $postperiods = [];
         foreach ($x['kpis'] as $k => $kv) {
-            $kpirows[] = [['t' => $k, 'bold' => true], $kv['unit'] ?: '—', $kv['source'] ?: '—',
+            $unitlabel = in_array($kv['unit'], kpiconfig::UNITS, true) ? self::s('pc_unitshow_' . $kv['unit']) : ($kv['unit'] ?: '—');
+            $kpirows[] = [['t' => $k, 'bold' => true], $unitlabel, $kv['source'] ?: '—',
                 $kv['pre'] === null ? '—' : self::fmtvalue($kv['pre'], $kv['unit']),
                 $kv['post'] === null ? '—' : self::fmtvalue($kv['post'], $kv['unit']),
                 $kv['change'] === null ? '—' : ['t' => ($kv['change'] > 0 ? '+' : '') . number_format($kv['change'], 1) . '%',
-                    'tone' => $kv['change'] > 0 ? 'up' : ($kv['change'] < 0 ? 'down' : '')]];
+                    'tone' => $kv['change'] > 0 ? 'up' : ($kv['change'] < 0 ? 'down' : '')],
+                ($kv['target'] ?? null) === null ? '—' : self::fmtvalue($kv['target'], $kv['unit']),
+                ($kv['achievement'] ?? null) === null ? '—' : ['t' => $kv['achievement'] . '%',
+                    'tone' => $kv['achievement'] >= 100 ? 'up' : ''],
+            ];
+            $preperiods = array_merge($preperiods, $kv['preperiods'] ?? []);
+            $postperiods = array_merge($postperiods, $kv['postperiods'] ?? []);
+        }
+        $preperiods = array_unique($preperiods);
+        $postperiods = array_unique($postperiods);
+        sort($preperiods);
+        sort($postperiods);
+        $notes = [];
+        if ($preperiods) {
+            $notes[] = self::s('pc_preperiods', implode(', ', $preperiods));
+        }
+        if ($postperiods) {
+            $notes[] = self::s('pc_postperiods', implode(', ', $postperiods));
+        }
+        if ($x['change'] !== null) {
+            $notes[] = self::s('pc_overallchange', ($x['change'] > 0 ? '+' : '') . number_format($x['change'], 1) . '%');
         }
         $outcome = $x['outcome'];
         return [
@@ -690,9 +1352,12 @@ class outcomepage extends analysis {
                     'table' => ['heads' => [['label' => self::s('an_outcome_kpi')], ['label' => self::s('an_outcome_unit')],
                         ['label' => self::s('an_outcome_source')], ['label' => self::s('an_outcome_pretraining')],
                         ['label' => self::s('an_outcome_posttraining')],
-                        ['label' => self::s('an_outcome_col_change'), 'info' => self::s('an_outcome_col_change_info')]],
+                        ['label' => self::s('an_outcome_col_change'), 'info' => self::s('an_outcome_col_change_info')],
+                        ['label' => self::s('pc_col_target')],
+                        ['label' => self::s('pc_col_achievement'), 'info' => self::s('pc_col_achievement_info')]],
                         'rows' => $kpirows],
-                    'note' => $kpirows ? '' : self::s('an_outcome_nokpi')],
+                    'note' => $kpirows ? trim(implode(' · ', $notes) . ' — ' . self::s('pc_causalnote'), ' —') :
+                        self::s('an_outcome_nokpi')],
             ],
         ];
     }

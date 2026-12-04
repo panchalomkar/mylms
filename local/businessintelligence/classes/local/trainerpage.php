@@ -41,7 +41,7 @@ class trainerpage extends analysis {
      */
     public static function kpidefs(): array {
         return ['internal' => 'users', 'external' => 'user-cog', 'sessions' => 'layers', 'hours' => 'clock',
-            'rating' => 'star'];
+            'attendance' => 'user-check', 'rating' => 'star'];
     }
 
     /**
@@ -76,67 +76,47 @@ class trainerpage extends analysis {
             $trainers[$k] = ['name' => $t['name'], 'email' => $t['email'], 'external' => $t['type'] === 'external',
                 'dept' => '', 'designation' => '', 'indir' => true];
         }
-        // Recorded sessions (entered, uploaded or fetched from the LMS) with their learner feedback.
-        $p = new params();
-        $rows = $DB->get_records_sql("SELECT * FROM {local_bi_session}
-                                       WHERE timestart >= " . $p->add($from) . " AND timestart <= " . $p->add(
-                                           max($this->we, time() + 365 * DAYSECS)), $p->values);
-        $counts = $rows ? trainers::response_counts(array_keys($rows)) : [];
-        $recorded = [];
-        foreach ($rows as $r) {
-            $key = trainers::sessionkey($r);
-            if ($r->sourceref !== '') {
-                $recorded[$r->sourceref] = true;
+        // Same data as the Training Reports tab of the Trainer & Business Data page: the sessions on Training Details
+        // (entered, uploaded, or copied from ILT / Zoom / Google Meet by the LMS sync), with the same participants
+        // (ILT capacity or number entered) and the same rating (all Rating 1-5 answers of the learner feedback).
+        trainers::sync_lms();
+        // Attendance marked in the LMS: ILT (Fully / Partially attended, No show) and the course Attendance activity
+        // (ILT QR attendance, Zoom and Google Meet sessions). Present / Late = attended, Absent = not attended.
+        $lmsatt = [];
+        foreach (sessions::fetch($from, $this->we, false) as $ls) {
+            $present = 0;
+            $marked = 0;
+            foreach ($ls['att'] as $a) {
+                if ($a['state'] === 'attended' || $a['state'] === 'partial') {
+                    $present++;
+                    $marked++;
+                } else if ($a['state'] === 'noshow') {
+                    $marked++;
+                }
             }
+            if ($marked) {
+                $lmsatt[clean_param($ls['id'], PARAM_ALPHANUMEXT)] = [$present, $marked];
+            }
+        }
+        $rows = [];
+        foreach (trainers::session_rows() as $r) {
+            if ($r['timestart'] < $from) {
+                continue;
+            }
+            $key = $r['key'];
             if (!isset($trainers[$key])) {
                 // Trainer left the directory (flag removed / record deleted): keep the history under the stored type.
-                $name = '';
-                if ($key[0] === 'u' && ($u = \core_user::get_user((int)$r->traineruserid))) {
-                    $name = fullname($u);
-                }
-                if ($name === '') {
-                    continue;
-                }
-                $trainers[$key] = ['name' => $name, 'email' => $u->email, 'external' => $r->trainertype === 'external',
+                $trainers[$key] = ['name' => $r['trainer'], 'email' => $r['email'], 'external' => $r['type'] === 'external',
                     'dept' => '', 'designation' => ''];
             }
-            [, $rs, $rn] = $counts[(int)$r->id] ?? [0, 0.0, 0];
-            $rating = $rn ? $rs / $rn : ($r->legacyrating !== null ? (float)$r->legacyrating : null);
-            $deliveries[] = ['id' => 's-' . $r->id, 'trainers' => [$key], 'name' => self::txt($r->trainingname),
-                'start' => (int)$r->timestart, 'hours' => round((int)$r->duration / 60, 2), 'attended' => (int)$r->attendees,
-                'rating' => $rating, 'mode' => self::s('td_mode_' . (in_array($r->mode, trainers::MODES, true) ?
-                    $r->mode : 'inperson')), 'dept' => '', 'feedback' => '', 'sid' => (int)$r->id];
-        }
-        // LMS sessions of internal trainers that have not been recorded yet.
-        $internal = trainers::internal();
-        foreach (sessions::fetch($from, $this->we, true) as $s) {
-            if (isset($recorded[clean_param($s['id'], PARAM_ALPHANUMEXT)])) {
-                continue;
-            }
-            $keys = [];
-            foreach ($s['trainers'] as $t) {
-                if (isset($internal[(int)$t])) {
-                    $keys[] = 'u' . (int)$t;
-                }
-            }
-            foreach ($s['exttrainers'] ?? [] as $x) {
-                if (isset($trainers['x' . (int)$x])) {
-                    $keys[] = 'x' . (int)$x;
-                }
-            }
-            if (!$keys) {
-                continue;
-            }
-            $attended = 0;
-            foreach ($s['att'] as $a) {
-                if ($a['state'] === 'attended' || $a['state'] === 'partial') {
-                    $attended++;
-                }
-            }
-            $deliveries[] = ['id' => $s['id'], 'trainers' => $keys, 'name' => (string)($s['name'] ?? ''),
-                'start' => (int)$s['start'], 'hours' => round($s['secs'] / HOURSECS, 2), 'attended' => $attended,
-                'rating' => null, 'mode' => self::s($s['type'] === 'f2f' ? 'td_mode_inperson' : 'td_mode_online'),
-                'dept' => '', 'feedback' => ''];
+            $rows[$r['id']] = $r;
+            [$present, $marked] = $lmsatt[$r['sourceref']] ?? [null, 0];
+            $deliveries[] = ['id' => 's-' . $r['id'], 'trainers' => [$key], 'name' => $r['training'],
+                'start' => $r['timestart'], 'hours' => $r['minutes'] / 60, 'attended' => $r['attendees'],
+                'present' => $present, 'marked' => $marked,
+                'rsum' => $r['ratingsum'], 'rn' => $r['ratingn'], 'rating' => $r['rating'],
+                'mode' => self::s('td_mode_' . (in_array($r['mode'], trainers::MODES, true) ? $r['mode'] : 'inperson')),
+                'dept' => '', 'feedback' => '', 'sid' => $r['id']];
         }
         // Departments: internal trainers from their profile; external trainers from the learners who gave feedback.
         $uids = [];
@@ -155,8 +135,8 @@ class trainerpage extends analysis {
         }
         $sids = [];
         foreach ($rows as $r) {
-            if ($r->trainertype === 'external') {
-                $sids[(int)$r->id] = 'x' . (int)$r->extrainerid;
+            if ($r['key'][0] === 'x') {
+                $sids[$r['id']] = $r['key'];
             }
         }
         if ($sids) {
@@ -180,8 +160,6 @@ class trainerpage extends analysis {
                 }
             }
         }
-        // ILT trainer feedback table ratings (per trainer, no session detail).
-        $extra = $this->ilt_ratings($uids);
         // Population filters: department / designation narrow the trainers.
         foreach ($trainers as $k => $t) {
             $dk = $t['dept'] !== '' ? $t['dept'] : self::NONE;
@@ -191,7 +169,7 @@ class trainerpage extends analysis {
                 unset($trainers[$k]);
             }
         }
-        $this->data = ['trainers' => $trainers, 'deliveries' => $deliveries, 'iltratings' => $extra];
+        $this->data = ['trainers' => $trainers, 'deliveries' => $deliveries];
         return $this->data;
     }
 
@@ -225,7 +203,29 @@ class trainerpage extends analysis {
     }
 
     /**
-     * Per-trainer totals for deliveries that started inside a range (and not in the future).
+     * End of a range: the current period also takes sessions scheduled later on Training Details (as the Training
+     * Reports tab does); earlier ranges (previous period, trend buckets) keep their own end.
+     *
+     * @param int $to
+     * @return int
+     */
+    protected function upper(int $to): int {
+        return $to >= $this->we ? PHP_INT_MAX : $to;
+    }
+
+    /**
+     * Attendance % (attended of the learners marked), null when nothing was marked.
+     *
+     * @param int $present
+     * @param int $marked
+     * @return float|null
+     */
+    protected static function attpct(int $present, int $marked): ?float {
+        return $marked ? round($present * 100 / $marked, 1) : null;
+    }
+
+    /**
+     * Per-trainer totals for deliveries that started inside a range.
      *
      * @param int $from
      * @param int $to
@@ -233,7 +233,7 @@ class trainerpage extends analysis {
      */
     protected function totals(int $from, int $to): array {
         $d = $this->data();
-        $to = min($to, time());
+        $to = $this->upper($to);
         $out = [];
         foreach ($d['deliveries'] as $x) {
             if ($x['start'] < $from || $x['start'] > $to) {
@@ -244,21 +244,16 @@ class trainerpage extends analysis {
                     continue;
                 }
                 if (!isset($out[$k])) {
-                    $out[$k] = ['sessions' => 0, 'hours' => 0.0, 'attended' => 0, 'rsum' => 0.0, 'rn' => 0];
+                    $out[$k] = ['sessions' => 0, 'hours' => 0.0, 'attended' => 0, 'rsum' => 0.0, 'rn' => 0,
+                        'present' => 0, 'marked' => 0];
                 }
                 $out[$k]['sessions']++;
                 $out[$k]['hours'] += $x['hours'];
                 $out[$k]['attended'] += $x['attended'];
-                if ($x['rating'] !== null) {
-                    $out[$k]['rsum'] += $x['rating'];
-                    $out[$k]['rn']++;
-                }
-            }
-        }
-        foreach ($d['iltratings'] as $k => [$s, $n]) {
-            if (isset($out[$k])) {
-                $out[$k]['rsum'] += $s;
-                $out[$k]['rn'] += $n;
+                $out[$k]['present'] += (int)$x['present'];
+                $out[$k]['marked'] += $x['marked'];
+                $out[$k]['rsum'] += $x['rsum'];
+                $out[$k]['rn'] += $x['rn'];
             }
         }
         return $out;
@@ -274,7 +269,8 @@ class trainerpage extends analysis {
     protected function headline(int $from, int $to): array {
         $d = $this->data();
         $t = $this->totals($from, $to);
-        $h = ['internal' => 0, 'external' => 0, 'sessions' => 0, 'hours' => 0.0, 'rsum' => 0.0, 'rn' => 0];
+        $h = ['internal' => 0, 'external' => 0, 'sessions' => 0, 'hours' => 0.0, 'rsum' => 0.0, 'rn' => 0,
+            'present' => 0, 'marked' => 0];
         // Trainer counts = the Trainer Directory (narrowed by the department / designation filters).
         foreach ($d['trainers'] as $tr) {
             if (!empty($tr['indir'])) {
@@ -287,16 +283,19 @@ class trainerpage extends analysis {
         }
         $seen = [];
         foreach ($d['deliveries'] as $x) {
-            if ($x['start'] < $from || $x['start'] > min($to, time()) || isset($seen[$x['id']])) {
+            if ($x['start'] < $from || $x['start'] > $this->upper($to) || isset($seen[$x['id']])) {
                 continue;
             }
             if (array_intersect($x['trainers'], array_keys($d['trainers']))) {
                 $seen[$x['id']] = true;
                 $h['sessions']++;
                 $h['hours'] += $x['hours'];
+                $h['present'] += (int)$x['present'];
+                $h['marked'] += $x['marked'];
             }
         }
         $h['rating'] = $h['rn'] ? round($h['rsum'] / $h['rn'], 1) : 0;
+        $h['attendance'] = self::attpct($h['present'], $h['marked']) ?? 0;
         return $h;
     }
 
@@ -358,7 +357,7 @@ class trainerpage extends analysis {
     public function overview(): array {
         $cur = $this->headline($this->ws, $this->we);
         $prev = $this->prev ? $this->headline($this->prev[0], $this->prev[1]) : null;
-        $spark = ['internal' => [], 'external' => [], 'sessions' => [], 'hours' => [], 'rating' => []];
+        $spark = ['internal' => [], 'external' => [], 'sessions' => [], 'hours' => [], 'attendance' => [], 'rating' => []];
         foreach ($this->buckets as $b) {
             $h = $this->headline($b['start'], $b['end']);
             foreach ($spark as $k => $unused) {
@@ -372,6 +371,11 @@ class trainerpage extends analysis {
         $kpis['hours'] = $this->kpi(round($cur['hours']), $prev ? round($prev['hours']) : null, $spark['hours']);
         $kpis['rating'] = $this->kpi($cur['rating'], $prev && $prev['rn'] ? $prev['rating'] : null, $spark['rating']);
         $kpis['rating']['display'] = $cur['rn'] ? number_format($cur['rating'], 1) : '–';
+        $kpis['attendance'] = $this->kpi($cur['attendance'], $prev && $prev['marked'] ? $prev['attendance'] : null,
+            $spark['attendance'], 'pct');
+        if (!$cur['marked']) {
+            $kpis['attendance']['display'] = '–';
+        }
 
         $d = $this->data();
         $t = $this->totals($this->ws, $this->we);
@@ -399,7 +403,7 @@ class trainerpage extends analysis {
         $bytype = [0, 0];
         $seen = [];
         foreach ($d['deliveries'] as $x) {
-            if ($x['start'] < $this->ws || $x['start'] > min($this->we, time()) || isset($seen[$x['id']])) {
+            if ($x['start'] < $this->ws || $x['start'] > $this->upper($this->we) || isset($seen[$x['id']])) {
                 continue;
             }
             $ext = null;
@@ -447,14 +451,17 @@ class trainerpage extends analysis {
         $levels = [self::s('an_lvl_department'), self::s('an_lvl_trainer')];
         $path = array_slice($path, 0, 1);
         $info = $this->levelinfo($levels, $path, array_map([self::class, 'keyname'], $path));
-        $ratingopts = ['scale' => 5, 'decimals' => 1, 'suffix' => ' / 5', 'nodatalabel' => self::s('norating')];
+        // Zones on the 0-100 bar (rating x 20): < 3 / 5 Alarming, 3 / 5 – 4 / 5 Moderate, >= 4 / 5 On Target.
+        $ratingopts = ['scale' => 5, 'decimals' => 1, 'suffix' => ' / 5', 'nodatalabel' => self::s('norating'),
+            'low' => 60, 'goal' => 80];
 
         if (!$path) {
             $groups = [];
             foreach ($d['trainers'] as $k => $tr) {
                 $g = $tr['dept'] !== '' ? $tr['dept'] : self::NONE;
                 if (!isset($groups[$g])) {
-                    $groups[$g] = ['trainers' => 0, 'sessions' => 0, 'hours' => 0.0, 'rsum' => 0.0, 'rn' => 0];
+                    $groups[$g] = ['trainers' => 0, 'sessions' => 0, 'hours' => 0.0, 'rsum' => 0.0, 'rn' => 0,
+                        'present' => 0, 'marked' => 0];
                 }
                 if (!isset($t[$k])) {
                     continue;
@@ -464,6 +471,8 @@ class trainerpage extends analysis {
                 $groups[$g]['hours'] += $t[$k]['hours'];
                 $groups[$g]['rsum'] += $t[$k]['rsum'];
                 $groups[$g]['rn'] += $t[$k]['rn'];
+                $groups[$g]['present'] += $t[$k]['present'];
+                $groups[$g]['marked'] += $t[$k]['marked'];
             }
             $rows = [];
             foreach ($groups as $g => $v) {
@@ -472,6 +481,7 @@ class trainerpage extends analysis {
                 }
                 $rows[] = ['key' => (string)$g, 'name' => self::keyname($g), 'trainers' => $v['trainers'],
                     'sessions' => $v['sessions'], 'hours' => round($v['hours'], 1),
+                    'present' => $v['marked'] ? $v['present'] : null, 'attpct' => self::attpct($v['present'], $v['marked']),
                     'rating' => $v['rn'] ? round($v['rsum'] / $v['rn'], 1) : null];
             }
             usort($rows, function($a, $b) {
@@ -492,6 +502,8 @@ class trainerpage extends analysis {
                         self::col('trainers', 'an_trainer_trainers'),
                         self::col('sessions', 'an_trainer_sessions', 'num', ['link' => 'detail']),
                         self::col('hours', 'an_trainer_col_hours', 'dec'),
+                        self::col('present', 'an_trainer_col_attended', 'text'),
+                        self::col('attpct', 'an_trainer_col_attpct', 'pct'),
                         self::col('rating', 'an_trainer_avgrating', 'dec'),
                         self::actioncol('next', 'lp_viewmore'),
                     ],
@@ -511,6 +523,7 @@ class trainerpage extends analysis {
             $rows[] = ['key' => $k, 'name' => $tr['name'], 'designation' => $tr['designation'],
                 'type' => self::s($tr['external'] ? 'external' : 'internal'), 'sessions' => $v['sessions'],
                 'hours' => round($v['hours'], 1), 'users' => $v['attended'],
+                'present' => $v['marked'] ? $v['present'] : null, 'attpct' => self::attpct($v['present'], $v['marked']),
                 'rating' => $v['rn'] ? round($v['rsum'] / $v['rn'], 1) : null];
         }
         usort($rows, function($a, $b) {
@@ -533,6 +546,8 @@ class trainerpage extends analysis {
                     self::col('sessions', 'an_trainer_sessions', 'num', ['link' => 'detail']),
                     self::col('hours', 'an_trainer_col_hours', 'dec'),
                     self::col('users', 'an_trainer_col_users'),
+                    self::col('present', 'an_trainer_col_attended', 'text'),
+                    self::col('attpct', 'an_trainer_col_attpct', 'pct'),
                     self::col('rating', 'an_trainer_col_rating', 'dec'),
                     self::actioncol('detail', 'lp_viewdetail'),
                 ],
@@ -552,12 +567,16 @@ class trainerpage extends analysis {
      */
     public function popup(string $id, array $path, string $key): array {
         $d = $this->data();
+        if (!$path) {
+            // Department level: the session count opens the sessions of every trainer of the department.
+            return $this->deptpopup($key);
+        }
         if (!isset($d['trainers'][$key])) {
             throw new \moodle_exception('invalidrecord', 'error');
         }
         $tr = $d['trainers'][$key];
         $t = $this->totals($this->ws, $this->we)[$key] ?? ['sessions' => 0, 'hours' => 0, 'attended' => 0, 'rn' => 0,
-            'rsum' => 0];
+            'rsum' => 0, 'present' => 0, 'marked' => 0];
         $rating = $t['rn'] ? round($t['rsum'] / $t['rn'], 1) : null;
         $rows = [];
         $now = time();
@@ -571,7 +590,8 @@ class trainerpage extends analysis {
             $done = $x['start'] <= $now;
             $rows[] = [$x['name'], $x['mode'], userdate($x['start'], get_string('strftimedatefullshort', 'core_langconfig')),
                 self::badge(self::s($done ? 'ts_ss_completed' : 'ts_ss_upcoming'), $done ? 'ss-completed' : 'ss-upcoming'),
-                $x['rating'] === null ? '—' : number_format($x['rating'], 1), $done ? (string)$x['attended'] : '—'];
+                $x['rating'] === null ? '—' : number_format($x['rating'], 1), (string)$x['attended'],
+                $x['present'] === null ? '—' : $x['present'] . ' / ' . $x['marked']];
         }
         $meta = array_filter([self::s($tr['external'] ? 'an_trainer_external' : 'an_trainer_internal'), $tr['designation'],
             $tr['organisation'] ?? '', $rating === null ? '' : self::s('an_trainer_avgrating_is', number_format($rating, 1))]);
@@ -585,6 +605,9 @@ class trainerpage extends analysis {
                     'tone' => 'info'],
                 ['label' => self::s('an_trainer_col_users'), 'value' => (string)$t['attended'], 'icon' => 'users',
                     'tone' => 'success'],
+                ['label' => self::s('an_trainer_col_attpct'), 'value' => $t['marked'] ?
+                    format_float(self::attpct($t['present'], $t['marked']), 1) . '%' : '–',
+                    'icon' => 'attended', 'tone' => 'info'],
                 ['label' => self::s('an_trainer_avgrating'), 'value' => $rating === null ? '–' : number_format($rating, 1) . ' / 5',
                     'icon' => 'rating', 'tone' => 'accent'],
             ],
@@ -593,6 +616,84 @@ class trainerpage extends analysis {
                 ['label' => self::s('td_f_date')], ['label' => self::s('ts_col_sessstatus')],
                 ['label' => self::s('an_trainer_col_rating'), 'info' => self::s('an_trainer_col_rating_info')],
                 ['label' => self::s('an_trainer_col_users')],
+                ['label' => self::s('an_trainer_col_attended'), 'info' => self::s('an_trainer_col_attended_info')],
+            ], 'rows' => $rows],
+        ];
+    }
+
+    /**
+     * Sessions delivered by the trainers of a department (session count of the department table).
+     *
+     * @param string $dept department key (self::NONE = not set)
+     * @return array
+     */
+    protected function deptpopup(string $dept): array {
+        $d = $this->data();
+        $keys = [];
+        foreach ($d['trainers'] as $k => $tr) {
+            if (($tr['dept'] !== '' ? $tr['dept'] : self::NONE) === $dept) {
+                $keys[$k] = true;
+            }
+        }
+        $all = $this->totals($this->ws, $this->we);
+        $t = ['sessions' => 0, 'hours' => 0.0, 'attended' => 0, 'rsum' => 0.0, 'rn' => 0, 'present' => 0, 'marked' => 0];
+        $trainers = 0;
+        foreach ($keys as $k => $unused) {
+            if (isset($all[$k])) {
+                $trainers++;
+                foreach (['sessions', 'hours', 'attended', 'rsum', 'rn', 'present', 'marked'] as $f) {
+                    $t[$f] += $all[$k][$f];
+                }
+            }
+        }
+        $rating = $t['rn'] ? round($t['rsum'] / $t['rn'], 1) : null;
+        $to = $this->upper($this->we);
+        $list = array_filter($d['deliveries'], function($x) use ($keys, $to) {
+            return $x['start'] >= $this->ws && $x['start'] <= $to && array_intersect_key(array_flip($x['trainers']), $keys);
+        });
+        usort($list, function($a, $b) {
+            return $b['start'] <=> $a['start'];
+        });
+        $rows = [];
+        foreach ($list as $x) {
+            $names = [];
+            $types = [];
+            foreach ($x['trainers'] as $k) {
+                if (isset($keys[$k])) {
+                    $names[] = $d['trainers'][$k]['name'];
+                    $types[$d['trainers'][$k]['external'] ? 'external' : 'internal'] = true;
+                }
+            }
+            $rows[] = [$x['name'], implode(', ', $names), implode(' / ', array_map(function($k) {
+                    return self::s($k);
+                }, array_keys($types))), $x['mode'],
+                userdate($x['start'], get_string('strftimedatefullshort', 'core_langconfig')),
+                $x['rating'] === null ? '—' : number_format($x['rating'], 1), (string)$x['attended'],
+                $x['present'] === null ? '—' : $x['present'] . ' / ' . $x['marked']];
+        }
+        return [
+            'title' => self::s('an_trainer_deptpopup', self::keyname($dept)),
+            'desc' => self::s('an_trainer_deptpopup_info'),
+            'size' => 'lg',
+            'stats' => [
+                ['label' => self::s('an_trainer_sessions'), 'value' => (string)$t['sessions'], 'icon' => 'sessions'],
+                ['label' => self::s('an_trainer_col_hours'), 'value' => (string)round($t['hours'], 1), 'icon' => 'hours',
+                    'tone' => 'info'],
+                ['label' => self::s('an_trainer_col_users'), 'value' => (string)$t['attended'], 'icon' => 'users',
+                    'tone' => 'success'],
+                ['label' => self::s('an_trainer_col_attpct'), 'value' => $t['marked'] ?
+                    format_float(self::attpct($t['present'], $t['marked']), 1) . '%' : '–',
+                    'icon' => 'attended', 'tone' => 'info'],
+                ['label' => self::s('an_trainer_avgrating'), 'value' => $rating === null ? '–' : number_format($rating, 1) . ' / 5',
+                    'icon' => 'rating', 'tone' => 'accent'],
+            ],
+            'table' => ['heads' => [
+                ['label' => self::s('an_trainer_col_session')], ['label' => self::s('an_trainer_col_trainer')],
+                ['label' => self::s('an_trainer_col_type')], ['label' => self::s('td_f_mode')],
+                ['label' => self::s('td_f_date')],
+                ['label' => self::s('an_trainer_col_rating'), 'info' => self::s('an_trainer_col_rating_info')],
+                ['label' => self::s('an_trainer_col_users')],
+                ['label' => self::s('an_trainer_col_attended'), 'info' => self::s('an_trainer_col_attended_info')],
             ], 'rows' => $rows],
         ];
     }

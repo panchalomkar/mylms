@@ -301,7 +301,7 @@ class learning extends metrics {
         $out = [];
         foreach ($per as $cid => $c) {
             $out[] = [
-                'name' => isset($names[$cid]) ? format_string($names[$cid]->fullname) : '#' . $cid,
+                'name' => isset($names[$cid]) ? source::plain($names[$cid]->fullname) : '#' . $cid,
                 'assigned' => $c['assigned'],
                 'completed' => $c['completed'],
             ];
@@ -336,7 +336,7 @@ class learning extends metrics {
             $c += $st === 'completed' ? 1 : 0;
             $o += $st === 'overdue' ? 1 : 0;
             $courses[] = [
-                'name' => isset($names[$row[1]]) ? format_string($names[$row[1]]->fullname) : '#' . $row[1],
+                'name' => isset($names[$row[1]]) ? source::plain($names[$row[1]]->fullname) : '#' . $row[1],
                 'completiondate' => $st === 'completed' ? userdate($row[3], '%Y-%m-%d', 99, false) : '',
                 'duedate' => $row[2] > 0 ? userdate($row[2], '%Y-%m-%d', 99, false) : '',
                 'status' => $st,

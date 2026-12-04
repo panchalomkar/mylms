@@ -210,7 +210,16 @@ if ($fromform = $mform->get_data()) { // Form submitted.\
     * @start code
     */
 
-        $todb->instructor = implode(',',$fromform->sessioninstructor);
+        // Internal trainers are LMS users (enrolled as Non-editing teacher when needed); external trainers come from
+        // the Trainer Directory of local_businessintelligence and are only mapped.
+        [$instructortype, $internalids, $externalids] = \mod_ilt\local\trainer_picker::parse((string)($fromform->sessioninstructortype ?? 'internal'),
+            $fromform->sessioninstructor ?? '', (int)$course->id);
+        $todb->instructortype = $instructortype;
+        $todb->instructor = implode(',', $internalids);
+        $todb->extinstructors = implode(',', $externalids);
+        if ($internalids) {
+            \mod_ilt\local\trainer_picker::enrol_internal((int)$course->id, $internalids);
+        }
         $todb->location = $fromform->sessionlocation;
         $todb->classroom = $classroom;
         $todb->bu = $fromform->sessioncostcenter;
@@ -323,6 +332,9 @@ if ($fromform = $mform->get_data()) { // Form submitted.\
     $data = file_postupdate_standard_editor($fromform, 'details', $editoroptions, $modulecontext, 'mod_ilt', 'session', $session->id);
     $DB->set_field('ilt_sessions', 'details', $data->details, array('id' => $session->id));
 
+    // QR based attendance: one session in the course Attendance activity with the same session name (first date).
+    ilt_sync_attendance((int)$session->id, !empty($fromform->qrattendance));
+
     redirect($returnurl);
 }  else if ($session != null) { // Edit mode.
 
@@ -355,14 +367,15 @@ if ($fromform = $mform->get_data()) { // Form submitted.\
     * @date 13Dec2018
     * @start code
     */
-       $toform->sessioninstructor = is_array($session->sessioninstructor)
-    ? implode(',', $session->sessioninstructor)
-    : $session->sessioninstructor;
+        [$toform->sessioninstructortype, $currentids] = \mod_ilt\local\trainer_picker::current($session, 'instructor',
+            'extinstructors');
+        $toform->sessioninstructor = implode(',', $currentids);
         $toform->sessionlocation = $session->sessionlocation;
         $toform->classroom = $session->classroom;
         $toform->bu = $session->sessioncostcenter;
         $toform->sessionname = $session->sessionname;
         $toform->sessionresource = $session->sessionresource;
+        $toform->qrattendance = (int)$DB->get_field('ilt_sessions', 'qrattendance', ['id' => $session->id]);
     /*
     * @Author VaibhavG
     * @package #10: ILT Custom work - Assign multiple instructors in ILT Session

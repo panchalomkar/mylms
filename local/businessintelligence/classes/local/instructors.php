@@ -97,7 +97,7 @@ class instructors {
             return $out;
         }
         foreach ($DB->get_records('local_bi_ext_trainer', null, 'fullname', 'id, fullname, email') as $x) {
-            $out[(int)$x->id] = format_string($x->fullname) . ' (' . $x->email . ')';
+            $out[(int)$x->id] = source::plain($x->fullname) . ' (' . $x->email . ')';
         }
         return $out;
     }

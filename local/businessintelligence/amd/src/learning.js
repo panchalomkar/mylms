@@ -62,7 +62,7 @@ function(Ajax, Str, Charts, Filters) {
             e.className = cls;
         }
         if (text !== undefined && text !== null) {
-            e.textContent = text;
+            e.textContent = Filters.plain(text);
         }
         return e;
     }
@@ -76,10 +76,10 @@ function(Ajax, Str, Charts, Filters) {
      */
     function fmtstr(s, a) {
         if (typeof a !== 'object') {
-            return String(s).replace('{$a}', a);
+            return String(s).replace('{$a}', Filters.plain(a));
         }
         return String(s).replace(/\{\$a->(\w+)\}/g, function(m, k) {
-            return a[k];
+            return Filters.plain(a[k]);
         });
     }
 
@@ -192,7 +192,7 @@ function(Ajax, Str, Charts, Filters) {
             if (!card) {
                 return;
             }
-            card.querySelector('[data-field="value"]').textContent = k.display;
+            card.querySelector('[data-field="value"]').textContent = Filters.plain(k.display);
             var t = card.querySelector('[data-field="trend"]');
             t.className = 'lbi-trend';
             t.innerHTML = '';
@@ -440,7 +440,7 @@ function(Ajax, Str, Charts, Filters) {
             var th = el('th', (c.text ? 'is-text' : '') + (c.action ? ' is-action' : '') + (view.sort === c.k ? ' is-sorted' : ''));
             th.scope = 'col';
             if (c.action) {
-                th.textContent = c.label;
+                th.textContent = Filters.plain(c.label);
             } else {
                 var b = el('button', 'lbi-lp-sortbtn');
                 b.type = 'button';
@@ -508,7 +508,7 @@ function(Ajax, Str, Charts, Filters) {
                 } else if (c.k === 'name') {
                     td.appendChild(el('span', 'lbi-lp-name', r.name));
                 } else if (c.text) {
-                    td.textContent = r[c.k] || '—';
+                    td.textContent = Filters.plain(r[c.k] || '—');
                 } else {
                     td.textContent = num(r[c.k]);
                 }
@@ -694,7 +694,7 @@ function(Ajax, Str, Charts, Filters) {
                 if (cell instanceof HTMLElement) {
                     td.appendChild(cell);
                 } else {
-                    td.textContent = cell;
+                    td.textContent = Filters.plain(cell);
                 }
                 r.appendChild(td);
             });

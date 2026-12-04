@@ -31,6 +31,39 @@ define([], function() {
     var trainers = [];
 
     /**
+     * Decode HTML entities that arrive escaped (e.g. "&amp;" -> "&"); the result is only used with textContent.
+     *
+     * @param {*} value
+     * @return {*}
+     */
+    function plain(value) {
+        if (typeof value !== 'string' || value.indexOf('&') < 0) {
+            return value;
+        }
+        var map = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0'};
+        var out = value;
+        for (var i = 0; i < 3; i++) {
+            var before = out;
+            out = out.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, function(m, e) {
+                if (e.charAt(0) === '#') {
+                    var code = e.charAt(1).toLowerCase() === 'x' ? parseInt(e.substr(2), 16) : parseInt(e.substr(1), 10);
+                    try {
+                        return code > 0 ? String.fromCodePoint(code) : m;
+                    } catch (err) {
+                        return m;
+                    }
+                }
+                var k = e.toLowerCase();
+                return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : m;
+            });
+            if (out === before) {
+                break;
+            }
+        }
+        return out;
+    }
+
+    /**
      * Element helper.
      *
      * @param {String} tag
@@ -44,7 +77,7 @@ define([], function() {
             e.className = cls;
         }
         if (text !== undefined && text !== null) {
-            e.textContent = String(text);
+            e.textContent = String(plain(String(text)));
         }
         return e;
     }

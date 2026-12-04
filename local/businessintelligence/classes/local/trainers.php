@@ -177,7 +177,7 @@ class trainers {
         }
         foreach (self::external() as $x) {
             $k = 'x' . $x->id;
-            $out[$k] = ['key' => $k, 'tid' => self::tid($k), 'name' => format_string($x->fullname, true, ['escape' => false]),
+            $out[$k] = ['key' => $k, 'tid' => self::tid($k), 'name' => source::plain($x->fullname),
                 'email' => $x->email, 'type' => 'external', 'source' => ($x->source ?? '') === 'csv' ? 'csv' : 'manual',
                 'id' => (int)$x->id];
         }
@@ -750,9 +750,33 @@ class trainers {
         foreach ($DB->get_records_select('local_bi_session', "sourceref <> ''", null, '', 'id, sourceref, source') as $r) {
             $existing[$r->sourceref] = $r;
         }
+        // Scheduled Zoom occurrences copied before their Zoom meeting report existed (zoomev-<event id>): when the report
+        // arrives, that row is moved to the report instead of adding the session twice.
+        $scheduled = [];
+        $evids = [];
+        foreach ($existing as $ref => $r) {
+            if (preg_match('/^zoomev-(\d+)$/', $ref, $m)) {
+                $evids[(int)$m[1]] = $ref;
+            }
+        }
+        if ($evids) {
+            foreach ($DB->get_records_list('event', 'id', array_keys($evids), '', 'id, instance, timestart') as $e) {
+                $scheduled[(int)$e->instance][] = [$evids[(int)$e->id], (int)$e->timestart];
+            }
+        }
         $added = 0;
         $now = time();
         foreach (sessions::fetch($now - 365 * DAYSECS, $now, false) as $s) {
+            if (!empty($s['zoomid']) && strpos($s['id'], 'zoom-') === 0 && !isset($existing[$s['id']])) {
+                foreach ($scheduled[(int)$s['zoomid']] ?? [] as $k => [$evref, $evstart]) {
+                    if (abs($evstart - (int)$s['start']) <= 12 * HOURSECS && isset($existing[$evref])) {
+                        $DB->set_field('local_bi_session', 'sourceref', $s['id'], ['id' => $existing[$evref]->id]);
+                        $existing[$s['id']] = $existing[$evref];
+                        unset($existing[$evref], $scheduled[(int)$s['zoomid']][$k]);
+                        break;
+                    }
+                }
+            }
             $uid = 0;
             $xid = 0;
             foreach ($s['trainers'] as $t) {
@@ -1129,11 +1153,12 @@ class trainers {
             $att = self::participants($s, $caps);
             $out[] = ['id' => (int)$s->id, 'sid' => sprintf('SES-%04d', $s->id), 'key' => $key, 'tid' => $t['tid'],
                 'trainer' => $t['name'], 'email' => $t['email'], 'type' => $t['type'],
-                'training' => format_string($s->trainingname, true, ['escape' => false]), 'mode' => $s->mode,
+                'training' => source::plain($s->trainingname), 'mode' => $s->mode,
                 'date' => userdate($s->trainingdate, '%Y-%m-%d', 99, false), 'trainingdate' => (int)$s->trainingdate,
                 'start' => $s->starttime, 'end' => $s->endtime, 'minutes' => $m, 'attendees' => $att, 'submitted' => $n,
                 'pending' => max(0, $att - $n), 'ratingsum' => $rs, 'ratingn' => $rn,
-                'rating' => $rn ? round($rs / $rn, 2) : null, 'timestart' => (int)$s->timestart, 'source' => $s->source];
+                'rating' => $rn ? round($rs / $rn, 2) : null, 'timestart' => (int)$s->timestart, 'source' => $s->source,
+                'sourceref' => (string)$s->sourceref];
         }
         return $out;
     }
@@ -1191,7 +1216,7 @@ class trainers {
             }
             $sum[] = ['q' => $q['q'], 'type' => self::s('td_qtype_' . $q['type']), 'n' => $q['n'], 'value' => $value];
         }
-        return ['session' => $row, 'title' => format_string($s->trainingname, true, ['escape' => false]) . ' — ' .
+        return ['session' => $row, 'title' => source::plain($s->trainingname) . ' — ' .
             userdate($s->trainingdate, '%Y-%m-%d', 99, false), 'mode' => self::s('td_mode_' . $s->mode),
             'time' => $s->starttime . '–' . $s->endtime, 'duration' => self::dur((int)$s->duration),
             'participants' => self::participants($s), 'summary' => $sum, 'responses' => $responses,

@@ -280,11 +280,12 @@
   if (window.__ebpToggleInline) { return; }   // bind once
   window.__ebpToggleInline = true;
 
-  var SVC = {
+   var SVC = {
     enable:       'local_enroll_by_profile_enable_rule',
     disable:      'local_enroll_by_profile_disable_rule',
     keepEnroll:   'local_enroll_by_profile_keep_enroll',
-    keepUnenroll: 'local_enroll_by_profile_keep_unenroll'
+    keepUnenroll: 'local_enroll_by_profile_keep_unenroll',
+    deleteRule:   'local_enroll_by_profile_delete_rule'
   };
 
   // Localised labels with safe English fallbacks.
@@ -294,7 +295,8 @@
     qEnable:  'Are you sure you want to enable this rule ?',
     qDisable: 'Are you sure, you want to disable this rule ?',
     qKeepEnroll:   'Are you sure you want to keep users enrolled for this rule ?',
-    qKeepUnenroll: 'Are you sure you want to unenroll users for this rule ?'
+    qKeepUnenroll: 'Are you sure you want to unenroll users for this rule ?',
+    qDelete:       'Are you sure you want to delete this rule ?'
   };
   if (window.require) {
     require(['core/str'], function (Str) {
@@ -304,13 +306,15 @@
         {key: 'disabledrule', component: 'local_enroll_by_profile'},
         {key: 'confirm_message_keepenroll_selected_rule',   component: 'local_enroll_by_profile'},
         {key: 'confirm_message_keepunenroll_selected_rule', component: 'local_enroll_by_profile'},
+        {key: 'confirm_message_delete_selected_rule',       component: 'local_enroll_by_profile'},
         {key: 'confirm',      component: 'moodle'},
         {key: 'cancel',       component: 'moodle'},
         {key: 'confirmation', component: 'admin'}
       ]).done(function (s) {
         L.enable = s[0]; L.disable = s[1]; L.disabledrule = s[2];
         L.qKeepEnroll = s[3]; L.qKeepUnenroll = s[4];
-        L.yes = s[5]; L.no = s[6]; L.title = s[7];
+        L.qDelete = s[5];
+        L.yes = s[6]; L.no = s[7]; L.title = s[8];
       }).fail(function () {});
     });
   }
@@ -424,6 +428,21 @@
       confirmDialog(isEnable ? L.qEnable : L.qDisable, function () {
         if (isEnable) { callService(SVC.enable, rid, function () { markEnabled(a); }); }
         else          { callService(SVC.disable, rid, function () { markDisabled(a); }); }
+      });
+      return;
+    }
+
+    // delete rule (row kebab menu) — confirm first, then AJAX, no page jump
+    var d = t.closest('a.delete_rule');
+    if (d && table.contains(d)) {
+      e.preventDefault();
+      e.stopPropagation();
+      var drid = d.getAttribute('data-ruleid');
+      confirmDialog(L.qDelete, function () {
+        callService(SVC.deleteRule, drid, function () {
+          var row = d.closest('tr');
+          if (row) { row.parentNode.removeChild(row); }
+        });
       });
       return;
     }

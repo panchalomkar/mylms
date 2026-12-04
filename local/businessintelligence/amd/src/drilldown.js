@@ -41,7 +41,7 @@ define(['core/ajax', 'core/str', 'local_businessintelligence/filters'], function
         if (cls) {
             c.className = cls;
         }
-        c.textContent = text;
+        c.textContent = Filters.plain(text);
         return c;
     }
 
@@ -163,7 +163,7 @@ define(['core/ajax', 'core/str', 'local_businessintelligence/filters'], function
             if (r.url) {
                 var a = document.createElement('a');
                 a.href = r.url;
-                a.textContent = r.label;
+                a.textContent = Filters.plain(r.label);
                 var holder = document.createElement('span');
                 holder.appendChild(a);
                 holder.appendChild(cell('span', r.sub || '', 'lbi-rowsub'));
@@ -172,7 +172,7 @@ define(['core/ajax', 'core/str', 'local_businessintelligence/filters'], function
                     tr.classList.add('is-empty');
                 }
             } else {
-                wrap.textContent = r.label;
+                wrap.textContent = Filters.plain(r.label);
                 if (r.drill) {
                     wrap.insertAdjacentHTML('beforeend', CHEVRON);
                 }

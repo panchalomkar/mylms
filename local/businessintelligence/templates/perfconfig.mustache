@@ -1,0 +1,403 @@
+{{!
+    @template local_businessintelligence/perfconfig
+
+    Learning Performance Configuration (learning score components and weightages) and External Business KPI
+    Configuration (KPIs per department + designation, report preview, data source: API / CSV upload with rejected rows).
+
+    Example context (json):
+    {
+        "sesskey": "abc", "actionurl": "#", "ajaxurl": "#", "tab": "learning", "islearning": true, "iskpi": false,
+        "tabs": [{"label": "Learning Performance Configuration", "icon": "", "active": true, "url": "#"}],
+        "icons": {"x": "", "check": ""}, "stat_departments": 10, "stat_kpis": 3, "jsstrings": "{}",
+        "lp": {"components": [{"key": "assessment", "name": "Assessment", "kind": "Course activity",
+            "desc": "Quiz/assessment activity inside the LMS course.", "enabled": true, "weight": "40", "default": 40}],
+            "error": "", "locked": false, "preview": "Assessment 40%"}
+    }
+}}
+
+<div class="lbi lbi-tx lbi-pc" data-region="lbi-perfconfig" data-tab="{{tab}}" data-ajax="{{ajaxurl}}">
+    <script type="application/json" data-region="strings">{{{jsstrings}}}</script>
+    <div class="lbi-pc-hero">
+        <div class="lbi-pc-herotitle">
+            <span class="lbi-pc-heroicon">{{{icons.settings}}}</span>
+            <div>
+                <h2>{{#islearning}}{{#str}}pc_tab_learning, local_businessintelligence{{/str}}{{/islearning}}{{#iskpi}}{{#str}}pc_tab_kpi, local_businessintelligence{{/str}}{{/iskpi}}</h2>
+                <a class="lbi-pc-herolink" href="{{reporturl}}">{{{icons.back}}}<span>{{#str}}pc_backreport, local_businessintelligence{{/str}}</span></a>
+            </div>
+        </div>
+        <dl class="lbi-pc-herostats">
+            <div><dt>{{#str}}pc_departments, local_businessintelligence{{/str}}</dt><dd>{{stat_departments}}</dd></div>
+            <div><dt>{{#str}}pc_kpisconfigured, local_businessintelligence{{/str}}</dt><dd>{{stat_kpis}}</dd></div>
+        </dl>
+    </div>
+    <div class="lbi-body">
+        <nav class="lbi-tx-tabs" aria-label="{{#str}}report_outcome, local_businessintelligence{{/str}}">
+            {{#tabs}}
+            <a class="lbi-tx-tab{{#active}} is-active{{/active}}" href="{{url}}" {{#active}}aria-current="page"{{/active}}>{{{icon}}}<span>{{label}}</span></a>
+            {{/tabs}}
+        </nav>
+
+        {{#notice}}
+        <div class="lbi-tx-alert {{#error}}is-error{{/error}}{{^error}}is-info lbi-pc-ok{{/error}}" role="status">{{#error}}{{{icons.alert}}}{{/error}}{{^error}}{{{icons.check}}}{{/error}}<span>{{text}}</span></div>
+        {{/notice}}
+
+        {{#islearning}}{{#lp}}
+        <form method="post" action="{{actionurl}}" class="lbi-pc-lp" data-region="lpform" data-locked="{{#locked}}1{{/locked}}{{^locked}}0{{/locked}}" novalidate>
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="tab" value="learning">
+            <input type="hidden" name="action" value="saveweights">
+            <div class="lbi-pc-head">
+                <h3 class="lbi-pc-h1">{{#str}}pc_tab_learning, local_businessintelligence{{/str}}</h3>
+                <p class="lbi-tx-sub">{{#str}}pc_lp_intro, local_businessintelligence{{/str}}</p>
+            </div>
+            {{#error}}<div class="lbi-tx-alert is-error" role="alert">{{{icons.alert}}}<span>{{error}}</span></div>{{/error}}
+            <div class="lbi-tx-card lbi-pc-card is-flush">
+                <div class="lbi-tx-tablewrap">
+                    <table class="lbi-tx-table lbi-pc-lptable">
+                        <thead><tr>
+                            <th>{{#str}}an_outcome_component, local_businessintelligence{{/str}}</th>
+                            <th>{{#str}}description{{/str}}</th>
+                            <th class="is-center">{{#str}}pc_enable, local_businessintelligence{{/str}}</th>
+                            <th class="is-center">{{#str}}an_outcome_weightage, local_businessintelligence{{/str}}</th>
+                            <th>{{#str}}status{{/str}}</th>
+                        </tr></thead>
+                        <tbody>
+                            {{#components}}
+                            <tr data-comp="{{key}}" data-default="{{default}}">
+                                <td><span class="lbi-pc-compname">{{name}}</span><span class="lbi-pc-compkind">{{kind}}</span></td>
+                                <td class="lbi-pc-muted">{{desc}}</td>
+                                <td class="is-center"><input type="checkbox" class="lbi-pc-check" name="en_{{key}}" value="1" id="lbi-pc-en-{{key}}" {{#enabled}}checked{{/enabled}} aria-label="{{#str}}pc_enable, local_businessintelligence{{/str}} {{name}}"></td>
+                                <td class="is-center">
+                                    <span class="lbi-pc-weight" data-region="weightwrap" {{^enabled}}hidden{{/enabled}}>
+                                        <input type="number" class="lbi-tx-input is-sm lbi-pc-weightinput" name="w_{{key}}" value="{{weight}}" min="1" max="100" step="1" inputmode="numeric" aria-label="{{#str}}an_outcome_weightage, local_businessintelligence{{/str}} {{name}}"><span>%</span>
+                                    </span>
+                                    <span class="lbi-pc-dash" data-region="weightdash" {{#enabled}}hidden{{/enabled}}>—</span>
+                                </td>
+                                <td><span class="lbi-pc-status {{#enabled}}is-on{{/enabled}}" data-region="status">{{#enabled}}{{#str}}pc_enabled, local_businessintelligence{{/str}}{{/enabled}}{{^enabled}}{{#str}}pc_disabled, local_businessintelligence{{/str}}{{/enabled}}</span></td>
+                            </tr>
+                            {{/components}}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="lbi-pc-lpfoot">
+                    <span>{{#str}}pc_enabledcomponents, local_businessintelligence{{/str}} <strong data-region="enabledcount"></strong></span>
+                    <span>{{#str}}pc_totalweightage, local_businessintelligence{{/str}} <strong data-region="total" class="lbi-pc-total"></strong></span>
+                </div>
+            </div>
+            <div class="lbi-tx-card lbi-pc-card lbi-pc-preview">
+                <h4>{{#str}}pc_preview, local_businessintelligence{{/str}}</h4>
+                <p class="lbi-pc-muted">{{#str}}pc_preview_desc, local_businessintelligence{{/str}}</p>
+                <p class="lbi-pc-previewline" data-region="preview">{{preview}}</p>
+            </div>
+            <div class="lbi-pc-lpactions">
+                <button type="submit" class="lbi-tx-btn is-primary" data-region="savebtn">{{#str}}pc_saveconfig, local_businessintelligence{{/str}}</button>
+                <button type="button" class="lbi-tx-btn is-outline" data-action="editlp">{{#str}}pc_editsaved, local_businessintelligence{{/str}}</button>
+                <button type="button" class="lbi-tx-btn is-outline lbi-pc-accentbtn" data-action="resetlp">{{#str}}pc_resetdefaults, local_businessintelligence{{/str}}</button>
+            </div>
+        </form>
+        {{/lp}}{{/islearning}}
+
+        {{#iskpi}}
+        {{#nofields}}<div class="lbi-tx-alert is-error">{{{icons.alert}}}<span>{{#str}}pc_nofields, local_businessintelligence{{/str}}</span></div>{{/nofields}}
+
+        <section class="lbi-tx-card lbi-pc-card is-flush">
+            <div class="lbi-pc-cardhead">
+                <h3 class="lbi-pc-h2">{{#str}}pc_deptdesig, local_businessintelligence{{/str}}</h3>
+                <p class="lbi-tx-sub is-small">{{#str}}pc_deptdesig_desc, local_businessintelligence{{/str}}</p>
+            </div>
+            <form method="get" action="{{actionurl}}" class="lbi-pc-groupform" data-region="groupform">
+                <input type="hidden" name="tab" value="kpi">
+                <label class="lbi-pc-field"><span class="lbi-pc-label">{{#str}}lp_col_department, local_businessintelligence{{/str}}</span>
+                    <select class="lbi-tx-input" name="dept" data-region="dept">{{#deptoptions}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/deptoptions}}</select></label>
+                <label class="lbi-pc-field"><span class="lbi-pc-label">{{#str}}lp_col_designation, local_businessintelligence{{/str}}</span>
+                    <select class="lbi-tx-input" name="desig" data-region="desig">{{#desigoptions}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/desigoptions}}</select></label>
+                <div class="lbi-pc-field"><span class="lbi-pc-label">{{#str}}pc_configstatus, local_businessintelligence{{/str}}</span>
+                    <div class="lbi-pc-statusline">
+                        {{#hasdefs}}<span class="lbi-pc-savedchip">{{{icons.check}}}{{#str}}pc_saved, local_businessintelligence{{/str}}</span>{{/hasdefs}}
+                        {{^hasdefs}}<span class="lbi-pc-savedchip is-none">{{#str}}pc_notconfigured, local_businessintelligence{{/str}}</span>{{/hasdefs}}
+                        <span class="lbi-pc-muted">{{#str}}pc_nkpis, local_businessintelligence, {{kpicount}}{{/str}}</span>
+                    </div></div>
+                <noscript><button type="submit" class="lbi-tx-btn is-outline">{{#str}}go{{/str}}</button></noscript>
+            </form>
+        </section>
+
+        <section class="lbi-tx-card lbi-pc-card is-flush">
+            <div class="lbi-pc-cardhead has-action">
+                <div><h3 class="lbi-pc-h2">{{#str}}pc_kpiconfig, local_businessintelligence{{/str}}</h3>
+                    <p class="lbi-tx-sub is-small">{{#str}}pc_kpiconfig_desc, local_businessintelligence{{/str}}</p></div>
+                <button type="button" class="lbi-tx-btn is-primary" data-action="addkpi" {{#nogroup}}disabled{{/nogroup}}>{{{icons.plus}}}<span>{{#str}}pc_addkpi, local_businessintelligence{{/str}}</span></button>
+            </div>
+            <div class="lbi-pc-chips">
+                {{#predefined}}
+                <button type="button" class="lbi-pc-prechip{{#used}} is-used{{/used}}" data-action="predefined" data-name="{{name}}" {{#used}}disabled title="{{#str}}pc_alreadyconfigured, local_businessintelligence{{/str}}"{{/used}}>{{name}}<span>{{unitlabel}}</span></button>
+                {{/predefined}}
+                {{^haspredefined}}<p class="lbi-pc-muted">{{#str}}pc_nopredefined, local_businessintelligence{{/str}}</p>{{/haspredefined}}
+            </div>
+        </section>
+
+        <section class="lbi-tx-card lbi-pc-card is-flush">
+            <div class="lbi-pc-cardhead has-action">
+                <div><h3 class="lbi-pc-h2">{{#str}}pc_configured, local_businessintelligence{{/str}}</h3>
+                    <p class="lbi-tx-sub is-small">{{dept}} → {{desig}}</p></div>
+                <button type="button" class="lbi-tx-btn is-outline" disabled title="{{#str}}pc_autosaved, local_businessintelligence{{/str}}">{{{icons.check}}}<span>{{#str}}pc_allsaved, local_businessintelligence{{/str}}</span></button>
+            </div>
+            <div class="lbi-pc-pad">
+            {{#hasdefs}}
+            <div class="lbi-tx-tablewrap is-scroll lbi-pc-tablebox">
+                <table class="lbi-tx-table lbi-pc-kpitable">
+                    <thead><tr>
+                        <th>{{#str}}pc_kpiname, local_businessintelligence{{/str}}</th><th>{{#str}}pc_typeunit, local_businessintelligence{{/str}}</th>
+                        <th>{{#str}}pc_datasource, local_businessintelligence{{/str}}</th><th class="is-right">{{#str}}an_outcome_pretraining, local_businessintelligence{{/str}}</th>
+                        <th class="is-right">{{#str}}an_outcome_posttraining, local_businessintelligence{{/str}}</th><th class="is-right">{{#str}}an_outcome_col_change, local_businessintelligence{{/str}}</th>
+                        <th>{{#str}}pc_relevantcourses, local_businessintelligence{{/str}}</th><th class="is-right">{{#str}}pc_col_target, local_businessintelligence{{/str}}</th>
+                        <th>{{#str}}pc_frequency, local_businessintelligence{{/str}}</th><th class="is-right">{{#str}}td_col_actions, local_businessintelligence{{/str}}</th>
+                    </tr></thead>
+                    <tbody>
+                        {{#defs}}
+                        <tr>
+                            <td class="lbi-pc-strong">{{name}}</td>
+                            <td>{{unitlabel}}</td>
+                            <td><span class="lbi-pc-src">{{#isapi}}{{{icons.plug}}}{{/isapi}}{{^isapi}}{{{icons.file}}}{{/isapi}}{{sourcelabel}}</span></td>
+                            <td class="is-right">{{pre}}</td>
+                            <td class="is-right">{{post}}</td>
+                            <td class="is-right"><span class="lbi-pc-chg {{#up}}is-up{{/up}}{{#down}}is-down{{/down}}">{{#up}}{{{icons.up}}}{{/up}}{{#down}}{{{icons.down}}}{{/down}}{{change}}</span></td>
+                            <td><div class="lbi-pc-coursechips">{{#courses}}<span>{{label}}</span>{{/courses}}{{^courses}}<span class="lbi-pc-muted is-plain">—</span>{{/courses}}</div></td>
+                            <td class="is-right">{{target}}<span class="lbi-pc-subline">{{dirlabel}}</span></td>
+                            <td>{{freqlabel}}<span class="lbi-pc-subline">{{fromlabel}}</span></td>
+                            <td class="is-right"><span class="lbi-pc-rowbtns">
+                                <button type="button" class="lbi-pc-iconbtn" data-action="history" data-id="{{id}}" title="{{#str}}pc_viewhistory, local_businessintelligence{{/str}}" aria-label="{{#str}}pc_viewhistory, local_businessintelligence{{/str}} {{name}}">{{{icons.history}}}</button>
+                                <button type="button" class="lbi-pc-iconbtn" data-action="editkpi" data-kpi="{{json}}" title="{{#str}}edit{{/str}}" aria-label="{{#str}}edit{{/str}} {{name}}">{{{icons.pencil}}}</button>
+                                <button type="button" class="lbi-pc-iconbtn is-danger" data-action="deletekpi" data-id="{{id}}" data-message="{{delmsg}}" title="{{#str}}delete{{/str}}" aria-label="{{#str}}delete{{/str}} {{name}}">{{{icons.trash}}}</button>
+                            </span></td>
+                        </tr>
+                        {{/defs}}
+                    </tbody>
+                </table>
+            </div>
+            {{/hasdefs}}
+            {{^hasdefs}}<div class="lbi-pc-empty">{{{icons.target}}}<p>{{#str}}pc_nokpis, local_businessintelligence{{/str}}</p></div>{{/hasdefs}}
+            </div>
+        </section>
+
+        {{#hasdefs}}{{#preview}}
+        <section class="lbi-tx-card lbi-pc-card is-flush">
+            <div class="lbi-pc-cardhead has-action">
+                <div><h3 class="lbi-pc-h2">{{#str}}pc_reportpreview, local_businessintelligence{{/str}}</h3>
+                    <p class="lbi-tx-sub is-small">{{#str}}pc_reportpreview_desc, local_businessintelligence{{/str}}</p></div>
+                <form method="get" action="{{actionurl}}" class="lbi-pc-monthform" data-region="monthform">
+                    <input type="hidden" name="tab" value="kpi"><input type="hidden" name="dept" value="{{dept}}"><input type="hidden" name="desig" value="{{desig}}">
+                    <span class="lbi-pc-colcount">{{{icons.table}}}{{#str}}pc_ncolumns, local_businessintelligence, {{columns}}{{/str}}</span>
+                    <label class="lbi-pc-field is-inline"><span class="lbi-pc-label">{{#str}}pc_measureperiod, local_businessintelligence{{/str}}</span>
+                        <select class="lbi-tx-input is-sm" name="month" data-region="month">{{#monthoptions}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/monthoptions}}</select></label>
+                </form>
+            </div>
+            <div class="lbi-pc-pad">
+                {{#hasrows}}
+                <div class="lbi-tx-tablewrap is-scroll lbi-pc-tablebox">
+                    <table class="lbi-tx-table lbi-pc-previewtable">
+                        <thead><tr>{{#heads}}<th {{#num}}class="is-right"{{/num}}>{{label}}</th>{{/heads}}</tr></thead>
+                        <tbody>
+                            {{#rows}}
+                            <tr><td><span class="lbi-pc-strong">{{name}}</span> <span class="lbi-pc-muted is-small">{{emp}}</span></td>
+                                <td class="is-right">{{score}}</td>
+                                {{#cells}}<td class="{{#num}}is-right{{/num}}{{#good}} lbi-pc-good{{/good}}{{#strong}} lbi-pc-strong{{/strong}}">{{v}}{{#phaselabel}} <span class="lbi-pc-phase is-{{phase}}">{{phaselabel}}</span>{{/phaselabel}}</td>{{/cells}}
+                            </tr>
+                            {{/rows}}
+                        </tbody>
+                    </table>
+                </div>
+                <p class="lbi-pc-muted is-small">{{#str}}pc_preview_note, local_businessintelligence{{/str}}</p>
+                {{/hasrows}}
+                {{^hasrows}}<div class="lbi-pc-empty">{{{icons.table}}}<p>{{#str}}pc_nolearners, local_businessintelligence{{/str}}</p></div>{{/hasrows}}
+            </div>
+        </section>
+        {{/preview}}{{/hasdefs}}
+
+        <section class="lbi-tx-card lbi-pc-card is-flush" id="lbi-pc-datasource">
+            <div class="lbi-pc-cardhead">
+                <h3 class="lbi-pc-h2">{{#str}}pc_datasource, local_businessintelligence{{/str}}</h3>
+                <p class="lbi-tx-sub is-small">{{#str}}pc_datasource_desc, local_businessintelligence{{/str}}</p>
+            </div>
+            <div class="lbi-pc-pad">
+                <div class="lbi-pc-seg" role="tablist" aria-label="{{#str}}pc_datasource, local_businessintelligence{{/str}}">
+                    <button type="button" role="tab" class="lbi-pc-segbtn" data-ds="api" aria-selected="{{^iscsv}}true{{/iscsv}}{{#iscsv}}false{{/iscsv}}">{{{icons.plug}}}<span>{{#str}}pc_apiintegration, local_businessintelligence{{/str}}</span></button>
+                    <button type="button" role="tab" class="lbi-pc-segbtn" data-ds="csv" aria-selected="{{#iscsv}}true{{/iscsv}}{{^iscsv}}false{{/iscsv}}">{{{icons.file}}}<span>{{#str}}pc_csvupload, local_businessintelligence{{/str}}</span></button>
+                </div>
+                <div class="lbi-pc-dspane" data-pane="api" {{#iscsv}}hidden{{/iscsv}}>
+                    <p>{{#str}}pc_api_desc, local_businessintelligence{{/str}}</p>
+                    <pre class="lbi-pc-code">{{wsexample}}</pre>
+                    <p class="lbi-pc-label">{{#str}}pc_api_response, local_businessintelligence{{/str}}</p>
+                    <pre class="lbi-pc-code">{{wsresponse}}</pre>
+                    <ul class="lbi-pc-bullets">
+                        <li>{{#str}}pc_api_b1, local_businessintelligence{{/str}}</li>
+                        <li>{{#str}}pc_api_b2, local_businessintelligence{{/str}}</li>
+                        <li>{{#str}}pc_api_b3, local_businessintelligence{{/str}}</li>
+                        <li>{{#str}}pc_api_b4, local_businessintelligence{{/str}}</li>
+                    </ul>
+                    <p class="lbi-pc-muted is-small">{{#str}}pc_api_setup, local_businessintelligence{{/str}} <a href="{{wssetupurl}}">{{#str}}pc_api_setup_services, local_businessintelligence{{/str}}</a> · <a href="{{tokenurl}}">{{#str}}pc_api_setup_tokens, local_businessintelligence{{/str}}</a></p>
+                </div>
+                <div class="lbi-pc-dspane" data-pane="csv" {{^iscsv}}hidden{{/iscsv}}>
+                    <p>{{#str}}pc_csv_desc, local_businessintelligence{{/str}}</p>
+                    <div class="lbi-tx-tablewrap lbi-pc-tablebox">
+                        <table class="lbi-tx-table">
+                            <thead><tr><th>kpi_name</th><th>username</th><th class="is-right">pre_value</th><th class="is-right">post_value</th><th>measurement_date</th></tr></thead>
+                            <tbody>{{#csvsample}}<tr><td>{{kpi}}</td><td>{{user}}</td><td class="is-right">{{pre}}</td><td class="is-right">{{post}}</td><td>{{date}}</td></tr>{{/csvsample}}</tbody>
+                        </table>
+                    </div>
+                    <p class="lbi-pc-muted is-small">{{#str}}pc_csv_rules, local_businessintelligence{{/str}}</p>
+                    <form method="post" action="{{actionurl}}" enctype="multipart/form-data" class="lbi-pc-uploadrow" data-region="uploadform">
+                        <input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="tab" value="kpi">
+                        <input type="hidden" name="action" value="uploadcsv"><input type="hidden" name="dept" value="{{dept}}"><input type="hidden" name="desig" value="{{desig}}">
+                        <a class="lbi-tx-btn is-outline" href="{{sampleurl}}">{{{icons.download}}}<span>{{#str}}td_downloadtemplate, local_businessintelligence{{/str}}</span></a>
+                        <label class="lbi-tx-btn is-primary lbi-pc-filebtn">{{{icons.database}}}<span>{{#str}}pc_uploadcsv, local_businessintelligence{{/str}}</span>
+                            <input type="file" name="csvfile" accept=".csv,text/csv" data-region="csvfile"></label>
+                    </form>
+                    {{#hasbatches}}
+                    <h4 class="lbi-pc-h3">{{#str}}pc_recentuploads, local_businessintelligence{{/str}}</h4>
+                    <div class="lbi-tx-tablewrap is-scroll lbi-pc-tablebox {{#str}}pc_recentuploads, local_businessintelligence{{/str}}">
+                        <table class="lbi-tx-table">
+                            <thead><tr><th>{{#str}}date{{/str}}</th><th>{{#str}}pc_datasource, local_businessintelligence{{/str}}</th><th>{{#str}}file{{/str}}</th>
+                                <th class="is-right">{{#str}}pc_rows, local_businessintelligence{{/str}}</th><th class="is-right">{{#str}}pc_accepted, local_businessintelligence{{/str}}</th>
+                                <th class="is-right">{{#str}}pc_rejected, local_businessintelligence{{/str}}</th><th class="is-right">{{#str}}td_col_actions, local_businessintelligence{{/str}}</th></tr></thead>
+                            <tbody>
+                                {{#batches}}
+                                <tr><td>{{when}}</td><td>{{source}}</td><td>{{file}}</td><td class="is-right">{{total}}</td>
+                                    <td class="is-right lbi-pc-good">{{accepted}}</td><td class="is-right {{#hasrejects}}lbi-pc-bad{{/hasrejects}}">{{rejected}}</td>
+                                    <td class="is-right">{{#hasrejects}}<button type="button" class="lbi-tx-link" data-action="rejects" data-id="{{id}}">{{#str}}pc_viewrejected, local_businessintelligence{{/str}}</button>{{/hasrejects}}{{^hasrejects}}—{{/hasrejects}}</td></tr>
+                                {{/batches}}
+                            </tbody>
+                        </table>
+                    </div>
+                    {{/hasbatches}}
+                </div>
+            </div>
+        </section>
+        <script type="application/json" data-region="rejectsjson">{{{rejectsjson}}}</script>
+        <script type="application/json" data-region="predefinedjson">{{{predefinedjson}}}</script>
+        <script type="application/json" data-region="coursesjson">{{{coursesjson}}}</script>
+        {{#reopen}}<script type="application/json" data-region="reopen">{{{reopen}}}</script><script type="application/json" data-region="reopenerrors">{{{reopenerrors}}}</script>{{/reopen}}
+
+        {{! Add / edit KPI. }}
+        <div class="lbi-tx-modal" data-region="kpimodal" hidden>
+            <form class="lbi-tx-dialog is-lg lbi-pc-kpiform" method="post" action="{{actionurl}}" novalidate role="dialog" aria-modal="true" aria-labelledby="lbi-pc-kpititle">
+                <input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="tab" value="kpi">
+                <input type="hidden" name="action" value="savekpi"><input type="hidden" name="id" value="0">
+                <input type="hidden" name="dept" value="{{dept}}"><input type="hidden" name="desig" value="{{desig}}">
+                <input type="hidden" name="courses" value="[]">
+                <div class="lbi-tx-mhead"><div><h3 id="lbi-pc-kpititle" data-region="kpititle">{{#str}}pc_addkpi, local_businessintelligence{{/str}}</h3>
+                    <p class="lbi-pc-muted is-small">{{dept}} → {{desig}}</p></div>
+                    <button type="button" class="lbi-tx-close" data-action="close" aria-label="{{#str}}closebuttontitle{{/str}}">{{{icons.x}}}</button></div>
+                <div class="lbi-tx-mbody">
+                    <div class="lbi-pc-grid">
+                        <label class="lbi-pc-field"><span class="lbi-pc-label">{{#str}}pc_predefinedkpi, local_businessintelligence{{/str}}</span>
+                            <select class="lbi-tx-input" name="predefined" data-region="predefined"><option value="">{{#str}}pc_selectkpi, local_businessintelligence{{/str}}</option>{{#predefined}}<option value="{{name}}" {{#used}}disabled{{/used}}>{{name}}</option>{{/predefined}}</select></label>
+                        <label class="lbi-pc-field"><span class="lbi-pc-label">{{#str}}pc_customkpiname, local_businessintelligence{{/str}}</span>
+                            <input class="lbi-tx-input" name="name" maxlength="100" placeholder="{{#str}}pc_customkpi_ph, local_businessintelligence{{/str}}" data-field="name">
+                            <span class="lbi-tx-msg is-error" data-error="name" hidden></span></label>
+                        <label class="lbi-pc-field"><span class="lbi-pc-label">{{#str}}pc_typeunit, local_businessintelligence{{/str}}</span>
+                            <select class="lbi-tx-input" name="unit">{{#units}}<option value="{{value}}">{{label}}</option>{{/units}}</select></label>
+                        <label class="lbi-pc-field"><span class="lbi-pc-label">{{#str}}pc_datasource, local_businessintelligence{{/str}}</span>
+                            <select class="lbi-tx-input" name="datasource">{{#sources}}<option value="{{value}}">{{label}}</option>{{/sources}}</select></label>
+                        <label class="lbi-pc-field"><span class="lbi-pc-label">{{#str}}pc_prevalue, local_businessintelligence{{/str}}</span>
+                            <input class="lbi-tx-input" name="prevalue" inputmode="decimal" data-field="prevalue"><span class="lbi-tx-msg is-error" data-error="prevalue" hidden></span></label>
+                        <label class="lbi-pc-field"><span class="lbi-pc-label">{{#str}}pc_postvalue, local_businessintelligence{{/str}}</span>
+                            <input class="lbi-tx-input" name="postvalue" inputmode="decimal" data-field="postvalue"><span class="lbi-tx-msg is-error" data-error="postvalue" hidden></span></label>
+                    </div>
+                    <div class="lbi-pc-box">
+                        <p class="lbi-pc-label">{{#str}}pc_targetmeasure, local_businessintelligence{{/str}}</p>
+                        <div class="lbi-pc-grid">
+                            <label class="lbi-pc-field"><span class="lbi-pc-label">{{#str}}pc_targetvalue, local_businessintelligence{{/str}}</span>
+                                <input class="lbi-tx-input" name="target" inputmode="decimal" placeholder="{{#str}}pc_target_ph, local_businessintelligence{{/str}}" data-field="target"><span class="lbi-tx-msg is-error" data-error="target" hidden></span></label>
+                            <label class="lbi-pc-field"><span class="lbi-pc-label">{{#str}}pc_measurefreq, local_businessintelligence{{/str}}</span>
+                                <select class="lbi-tx-input" name="frequency">{{#frequencies}}<option value="{{value}}">{{label}}</option>{{/frequencies}}</select></label>
+                            <label class="lbi-pc-field"><span class="lbi-pc-label">{{#str}}pc_direction, local_businessintelligence{{/str}}</span>
+                                <select class="lbi-tx-input" name="direction"><option value="higher">{{#str}}pc_dir_higher, local_businessintelligence{{/str}}</option><option value="lower">{{#str}}pc_dir_lower, local_businessintelligence{{/str}}</option></select></label>
+                            <label class="lbi-pc-field"><span class="lbi-pc-label">{{#str}}pc_effectivefrom, local_businessintelligence{{/str}}</span>
+                                <input class="lbi-tx-input" type="month" name="effectivefrom" data-field="effectivefrom"><span class="lbi-tx-msg is-error" data-error="effectivefrom" hidden></span></label>
+                        </div>
+                        <p class="lbi-pc-muted is-small">{{#str}}pc_target_note, local_businessintelligence{{/str}}</p>
+                    </div>
+                    <div class="lbi-pc-box">
+                        <p class="lbi-pc-label">{{#str}}pc_relevantcourses, local_businessintelligence{{/str}}</p>
+                        <div class="lbi-pc-selcourses" data-region="selcourses"></div>
+                        <p class="lbi-pc-muted is-small" data-region="nocourses">{{#str}}pc_nocourses, local_businessintelligence{{/str}}</p>
+                        <div class="lbi-pc-coursefilter">
+                            <select class="lbi-tx-input lbi-pc-coursecat" data-region="coursecat" aria-label="{{#str}}pc_coursecategory, local_businessintelligence{{/str}}"><option value="0">{{#str}}pc_allcategories, local_businessintelligence{{/str}}</option>{{#coursecats}}<option value="{{id}}">{{name}}</option>{{/coursecats}}</select>
+                            <label class="lbi-tx-search lbi-pc-coursesearch">{{{icons.search}}}<input type="search" data-region="coursesearch" placeholder="{{#str}}pc_searchcourses, local_businessintelligence{{/str}}" aria-label="{{#str}}pc_searchcourses, local_businessintelligence{{/str}}"></label>
+                        </div>
+                        <div class="lbi-pc-courselist" data-region="courselist"></div>
+                        <div class="lbi-pc-weightsrow">
+                            <label class="lbi-pc-switch"><input type="checkbox" name="useweights" value="1" data-region="useweights"><span class="lbi-pc-switchui" aria-hidden="true"></span>
+                                <span><strong>{{#str}}pc_usecourseweights, local_businessintelligence{{/str}}</strong><span class="lbi-pc-muted is-small" data-region="weightshint">{{#str}}pc_usecourseweights_hint, local_businessintelligence{{/str}}</span></span></label>
+                            <span class="lbi-pc-weightsum" data-region="weightsum" hidden></span>
+                        </div>
+                        <span class="lbi-tx-msg is-error" data-error="courses" hidden></span>
+                        <p class="lbi-pc-muted is-small">{{#str}}pc_courseweights_note, local_businessintelligence{{/str}}</p>
+                    </div>
+                    <p class="lbi-pc-muted">{{#str}}pc_kpimodal_note, local_businessintelligence{{/str}}</p>
+                </div>
+                <div class="lbi-tx-mactions">
+                    <button type="button" class="lbi-tx-btn is-outline" data-action="close">{{#str}}cancel{{/str}}</button>
+                    <button type="submit" class="lbi-tx-btn is-primary" data-region="kpisubmit">{{#str}}pc_addkpi, local_businessintelligence{{/str}}</button>
+                </div>
+            </form>
+        </div>
+
+        {{! Delete confirmation. }}
+        <div class="lbi-tx-modal" data-region="delmodal" hidden>
+            <form class="lbi-tx-dialog is-xs" method="post" action="{{actionurl}}" role="alertdialog" aria-modal="true" aria-labelledby="lbi-pc-deltitle">
+                <input type="hidden" name="sesskey" value="{{sesskey}}"><input type="hidden" name="tab" value="kpi">
+                <input type="hidden" name="action" value="deletekpi"><input type="hidden" name="id" value="0">
+                <div class="lbi-tx-mbody is-center">
+                    <span class="lbi-tx-bigicon is-danger">{{{icons.trash}}}</span>
+                    <h3 id="lbi-pc-deltitle">{{#str}}pc_delete_title, local_businessintelligence{{/str}}</h3>
+                    <p data-region="delmsg"></p>
+                </div>
+                <div class="lbi-tx-mactions is-center">
+                    <button type="button" class="lbi-tx-btn is-outline" data-action="close">{{#str}}cancel{{/str}}</button>
+                    <button type="submit" class="lbi-tx-btn is-danger">{{#str}}delete{{/str}}</button>
+                </div>
+            </form>
+        </div>
+
+        {{! Measurement history. }}
+        <div class="lbi-tx-modal" data-region="historymodal" hidden>
+            <div class="lbi-tx-dialog is-lg lbi-pc-wide" role="dialog" aria-modal="true" aria-labelledby="lbi-pc-histtitle">
+                <div class="lbi-tx-mhead"><div><h3 id="lbi-pc-histtitle" data-region="histtitle"></h3><p class="lbi-pc-muted is-small" data-region="histdesc"></p></div>
+                    <button type="button" class="lbi-tx-close" data-action="close" aria-label="{{#str}}closebuttontitle{{/str}}">{{{icons.x}}}</button></div>
+                <div class="lbi-tx-mbody" data-region="histbody"></div>
+                <div class="lbi-tx-mactions"><button type="button" class="lbi-tx-btn is-outline" data-action="close">{{#str}}closebuttontitle{{/str}}</button></div>
+            </div>
+        </div>
+
+        {{! Rejected rows of an upload. }}
+        <div class="lbi-tx-modal" data-region="rejectmodal" {{#result}}data-open="1"{{/result}} hidden>
+            <div class="lbi-tx-dialog is-lg" role="dialog" aria-modal="true" aria-labelledby="lbi-pc-rejtitle">
+                <div class="lbi-tx-mhead"><h3 id="lbi-pc-rejtitle" data-region="rejtitle">{{#result}}{{#str}}pc_upload_title, local_businessintelligence{{/str}}{{/result}}</h3>
+                    <button type="button" class="lbi-tx-close" data-action="close" aria-label="{{#str}}closebuttontitle{{/str}}">{{{icons.x}}}</button></div>
+                <div class="lbi-tx-mbody" data-region="rejbody">
+                    {{#result}}
+                    <div class="lbi-tx-stats is-3 is-compact">
+                        <div class="lbi-tx-stat is-plain"><div><span class="lbi-tx-statvalue">{{total}}</span><span class="lbi-tx-statlabel">{{#str}}pc_rows, local_businessintelligence{{/str}}</span></div></div>
+                        <div class="lbi-tx-stat is-plain is-eligible"><div><span class="lbi-tx-statvalue">{{accepted}}</span><span class="lbi-tx-statlabel">{{#str}}pc_accepted, local_businessintelligence{{/str}}</span></div></div>
+                        <div class="lbi-tx-stat is-plain is-invalid"><div><span class="lbi-tx-statvalue">{{rejected}}</span><span class="lbi-tx-statlabel">{{#str}}pc_rejected, local_businessintelligence{{/str}}</span></div></div>
+                    </div>
+                    <p>{{summary}}</p>
+                    {{#hasrejects}}
+                    <h4 class="lbi-pc-h3">{{#str}}pc_rejectedentries, local_businessintelligence{{/str}}</h4>
+                    <div class="lbi-tx-tablewrap is-scroll lbi-pc-tablebox">
+                        <table class="lbi-tx-table">
+                            <thead><tr><th>{{#str}}pc_row, local_businessintelligence{{/str}}</th><th>{{#str}}username{{/str}}</th><th>{{#str}}an_outcome_kpi, local_businessintelligence{{/str}}</th><th>{{#str}}pc_mdate, local_businessintelligence{{/str}}</th><th>{{#str}}pc_reason, local_businessintelligence{{/str}}</th></tr></thead>
+                            <tbody>{{#rows}}<tr><td>{{row}}</td><td>{{user}}</td><td>{{kpi}}</td><td>{{date}}</td><td class="lbi-pc-bad">{{reason}}</td></tr>{{/rows}}</tbody>
+                        </table>
+                    </div>
+                    {{#more}}<p class="lbi-pc-muted is-small">{{#str}}pc_morerejects, local_businessintelligence{{/str}}</p>{{/more}}
+                    {{/hasrejects}}
+                    {{/result}}
+                </div>
+                <div class="lbi-tx-mactions"><button type="button" class="lbi-tx-btn is-primary" data-action="close">{{#str}}closebuttontitle{{/str}}</button></div>
+            </div>
+        </div>
+        {{/iskpi}}
+    </div>
+</div>

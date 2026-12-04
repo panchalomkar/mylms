@@ -27,21 +27,17 @@
     Example context (json):
     {}
 }}
-<div id="searchform-auto-{{uniqid}}" class="form-inline simplesearchform edw-search-form-wrapper">
-    <div class="input-group searchbar w-100" role="search">
-        <div class="input-group-prepend d-flex align-items-center">
-            <label for="searchinput">
-                <span class="sr-only">{{$label}}{{#str}} search, core {{/str}}{{/label}}</span>
-            </label>
-            <button class="btn btn-submit"><span class="edw-icon edw-icon-Search"></span></button>
-            <input type="text" data-region="input" data-action="search" id="searchinput"
-                class="form-control withclear rounded"
-                placeholder="{{$placeholder}}{{#str}} search, core {{/str}}{{/placeholder}}" name="search"
-                value="{{$value}}{{/value}}" autocomplete="off" title="{{#str}} search, core {{/str}}">
-            <button class="btn d-none" data-action="clearsearch" type="button">
-                {{#pix}} e/cancel, core {{/pix}}
-                <span class="sr-only">{{#str}} clearsearch, core {{/str}}</span>
-            </button>
-        </div>
+<div id="searchform-auto-{{uniqid}}" class="form-inline simplesearchform edw-search-form-wrapper w-100">
+    <div class="rc-search" role="search">
+        <label for="searchinput" class="sr-only">{{$label}}{{#str}} search, core {{/str}}{{/label}}</label>
+        <svg class="rc-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" data-region="input" data-action="search" id="searchinput"
+            class="form-control withclear"
+            placeholder="{{$placeholder}}{{#str}} search, core {{/str}}{{/placeholder}}" name="search"
+            value="{{$value}}{{/value}}" autocomplete="off" title="{{#str}} search, core {{/str}}">
+        <button class="btn d-none" data-action="clearsearch" type="button">
+            {{#pix}} e/cancel, core {{/pix}}
+            <span class="sr-only">{{#str}} clearsearch, core {{/str}}</span>
+        </button>
     </div>
 </div>

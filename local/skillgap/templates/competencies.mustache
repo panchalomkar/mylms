@@ -443,10 +443,10 @@
 
   {{! ── Edit main competency modal ── }}
   <div class="modal fade" id="sg-edit-comp-modal" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
+        <div class="modal-dialog modal-dialog-centered" role="document">
       <div class="modal-content">
         <div class="modal-header" style="background:var(--sg-navy-1);color:#fff;">
-          <h5 class="modal-title"><i class="fa fa-pencil mr-2" style="color:var(--sg-orange);"></i>Edit Competency</h5>
+          <h5 class="modal-title text-light"><i class="fa fa-pencil mr-2" style="color:var(--sg-orange);"></i>Edit Competency</h5>
           <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
         </div>
         <div class="modal-body">
@@ -458,7 +458,9 @@
               <input type="text" name="name" id="sg-edit-comp-name" class="sg-input" required></div>
             <div class="mb-3"><label class="font-weight-bold">Description</label>
               <textarea name="description" id="sg-edit-comp-description" class="sg-textarea"></textarea></div>
-            <button type="submit" class="sg-btn-navy sg-btn-block"><i class="fa fa-save"></i>Save Changes</button>
+            <button type="submit" style="    width: 200px;
+    align-items: center;
+    margin-left: 37%;" class="sg-btn-navy sg-btn-block"><i class="fa fa-save"></i>Save Changes</button>
           </form>
         </div>
       </div>
@@ -550,6 +552,8 @@
   });
 
   /* ── Inline edit sub / add sub-sub ── */
+   /* ── Edit main competency modal ── */
+     /* ── Inline edit sub / add sub-sub ── */
   root.addEventListener('click', function(e) {
     var edit = e.target.closest('.sg-edit-subcomp-btn');
     if (edit) {
@@ -568,6 +572,44 @@
     }
   });
 
+  /* ── Edit main competency modal ── */
+  function showCompModal(m) {
+    if (window.bootstrap && bootstrap.Modal) { bootstrap.Modal.getOrCreateInstance(m).show(); return; }
+    if (window.$ && $.fn && $.fn.modal) { $(m).modal('show'); return; }
+    m.classList.add('show'); m.style.display = 'block'; m.removeAttribute('aria-hidden');
+    document.body.classList.add('modal-open');
+    var b = document.createElement('div'); b.className = 'modal-backdrop fade show'; b.id = 'sg-comp-backdrop';
+    document.body.appendChild(b);
+  }
+  function hideCompModal(m) {
+    if (window.bootstrap && bootstrap.Modal) { var i = bootstrap.Modal.getInstance(m); if (i) { i.hide(); return; } }
+    if (window.$ && $.fn && $.fn.modal) { $(m).modal('hide'); return; }
+    m.classList.remove('show'); m.style.display = 'none'; m.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('modal-open');
+    var b = document.getElementById('sg-comp-backdrop'); if (b) { b.remove(); }
+  }
+  root.addEventListener('click', function(e) {
+    var btn = e.target.closest('.sg-edit-comp-btn');
+    if (!btn) { return; }
+    document.getElementById('sg-edit-comp-editid').value      = btn.getAttribute('data-id');
+    document.getElementById('sg-edit-comp-sesskey').value     = btn.getAttribute('data-sesskey');
+    document.getElementById('sg-edit-comp-name').value        = btn.getAttribute('data-name');
+    document.getElementById('sg-edit-comp-description').value = btn.getAttribute('data-description') || '';
+    document.getElementById('sg-edit-comp-form').action =
+      btn.getAttribute('data-wwwroot') + '/local/skillgap/admin/competencies.php?deptid=' +
+      btn.getAttribute('data-deptid') + '&desigid=' + btn.getAttribute('data-desigid');
+    showCompModal(document.getElementById('sg-edit-comp-modal'));
+  });
+  document.addEventListener('click', function(e) {
+    var m = document.getElementById('sg-edit-comp-modal');
+    if (!m) { return; }
+    if (e.target.closest('#sg-edit-comp-modal [data-dismiss="modal"], #sg-edit-comp-modal [data-bs-dismiss="modal"]')) { hideCompModal(m); }
+    else if (e.target === m) { hideCompModal(m); }
+  });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') { var m = document.getElementById('sg-edit-comp-modal'); if (m) { hideCompModal(m); } }
+  });
+
   /* ── Cancel inline ── */
   root.addEventListener('click', function(e) {
     var btn = e.target.closest('.sg-cancel-inline');
@@ -576,6 +618,7 @@
     if (el) { el.classList.remove('show'); }
   });
 
+  /* ── Edit main competency modal ── */
   /* ── Edit main competency modal ── */
   root.addEventListener('click', function(e) {
     var btn = e.target.closest('.sg-edit-comp-btn');

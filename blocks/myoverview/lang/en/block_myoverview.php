@@ -93,3 +93,15 @@ $string['clearsearch'] = "Clear search";
 $string['aria:lastaccessed'] = 'Sort courses by last accessed date';
 $string['aria:shortname'] = 'Sort courses by course short name';
 $string['aria:title'] = 'Sort courses by course name';
+
+// Recommended courses tab.
+$string['recommended'] = 'Recommended Courses';
+$string['recommendedinfo'] = 'Courses recommended for you from your Skill Gap assessment and enrolment rules.';
+$string['recommendednone'] = 'No recommended courses yet';
+$string['recommendednonedesc'] = 'Courses assigned through your Skill Gap assessment or enrolment rules will appear here.';
+$string['recsource_skillgap'] = 'Skill Gap';
+$string['recsource_rule'] = 'Rule';
+$string['courseoverviewdesc'] = 'Browse, filter and search every course assigned to you.';
+$string['viewcourse'] = 'View Course';
+$string['activitiescompleted'] = '{$a->done} / {$a->total} activities completed';
+$string['noresultsfound'] = 'No courses match your search';

@@ -60,13 +60,15 @@ class get_lp_page extends external_api {
      * @param string $branch
      * @param string $manager
      * @param int $competency
+     * @param string $from
+     * @param string $to
      * @return array
      */
     public static function execute($mode = 'page', $level = 'org', $dept = '', $desig = '', $userid = 0,
             $range = filters::DEFAULT_RANGE, $department = '', $designation = '', $branch = '', $manager = '',
-            $competency = 0): array {
+            $competency = 0, $from = '', $to = ''): array {
         $params = self::validate_parameters(self::execute_parameters(), compact('mode', 'level', 'dept', 'desig', 'userid',
-            'range', 'department', 'designation', 'branch', 'manager', 'competency'));
+            'range', 'department', 'designation', 'branch', 'manager', 'competency', 'from', 'to'));
         $context = \context_system::instance();
         self::validate_context($context);
         require_capability('local/businessintelligence:view', $context);

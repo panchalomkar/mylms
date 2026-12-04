@@ -1032,5 +1032,29 @@ function xmldb_zoom_upgrade($oldversion) {
         }
         upgrade_mod_savepoint(true, 2025101601, 'zoom');
     }
+
+    if ($oldversion < 2025101602) {
+        // Trainer type and external trainers (Trainer Directory of local_businessintelligence).
+        $table = new xmldb_table('zoom');
+        $field = new xmldb_field('instructortype', XMLDB_TYPE_CHAR, '10', null, XMLDB_NOTNULL, null, 'internal', 'instructors');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $field = new xmldb_field('extinstructors', XMLDB_TYPE_TEXT, null, null, null, null, null, 'instructortype');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_mod_savepoint(true, 2025101602, 'zoom');
+    }
+
+    if ($oldversion < 2025101604) {
+        // Links to the sessions of the course Attendance activity created for each meeting / occurrence.
+        $table = new xmldb_table('zoom');
+        $field = new xmldb_field('attsessions', XMLDB_TYPE_TEXT, null, null, null, null, null, 'extinstructors');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_mod_savepoint(true, 2025101604, 'zoom');
+    }
     return true;
 }

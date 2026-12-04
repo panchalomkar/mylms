@@ -281,7 +281,7 @@ class lppage extends metrics {
             ['label' => $s('notstarted'), 'color' => 'muted', 'values' => []],
         ]];
         foreach ($per as $lp => $c) {
-            $bypath['categories'][] = format_string($d['paths'][$lp]);
+            $bypath['categories'][] = source::plain($d['paths'][$lp]);
             $bypath['series'][0]['values'][] = $c['completed'];
             $bypath['series'][1]['values'][] = $c['inprogress'];
             $bypath['series'][2]['values'][] = $c['notstarted'];
@@ -436,7 +436,7 @@ class lppage extends metrics {
         }
         $out = [];
         foreach ($per as $lp => $c) {
-            $out[] = ['name' => format_string($d['paths'][$lp])] + $c;
+            $out[] = ['name' => source::plain($d['paths'][$lp])] + $c;
         }
         usort($out, function($a, $b) {
             return ($b['enrolled'] <=> $a['enrolled']) ?: strcmp($a['name'], $b['name']);
@@ -469,7 +469,7 @@ class lppage extends metrics {
             }));
             $progress = $st === 'completed' ? 100 : ($total ? round(min($doneat, $total) * 100 / $total) : 0);
             $paths[] = [
-                'name' => format_string($d['paths'][$pair['lp']]),
+                'name' => source::plain($d['paths'][$pair['lp']]),
                 'courses' => $total,
                 'progress' => (int)$progress,
                 'status' => $st,

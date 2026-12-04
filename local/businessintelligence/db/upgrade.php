@@ -102,5 +102,61 @@ function xmldb_local_businessintelligence_upgrade($oldversion) {
         set_config('lmssynctime', 0, 'local_businessintelligence');
         upgrade_plugin_savepoint(true, 2026110502, 'local', 'businessintelligence');
     }
+        if ($oldversion < 2026113000) {
+        // External Business KPI Configuration: KPIs per department + designation, upload batches with rejected entries,
+        // and pre / post-training values sent with a measurement.
+        $table = new xmldb_table('local_bi_kpi_value');
+        $fields = [
+            new xmldb_field('kpidefid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'timecreated'),
+            new xmldb_field('prevalue', XMLDB_TYPE_NUMBER, '20, 4', null, null, null, null, 'kpidefid'),
+            new xmldb_field('postvalue', XMLDB_TYPE_NUMBER, '20, 4', null, null, null, null, 'prevalue'),
+            new xmldb_field('mdate', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'postvalue'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+        $table = new xmldb_table('local_bi_kpi_def');
+        if (!$dbman->table_exists($table)) {
+            $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+            $table->add_field('department', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL);
+            $table->add_field('designation', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL);
+            $table->add_field('name', XMLDB_TYPE_CHAR, '100', null, XMLDB_NOTNULL);
+            $table->add_field('unit', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, 'number');
+            $table->add_field('datasource', XMLDB_TYPE_CHAR, '10', null, XMLDB_NOTNULL, null, 'api');
+            $table->add_field('prevalue', XMLDB_TYPE_NUMBER, '20, 4');
+            $table->add_field('postvalue', XMLDB_TYPE_NUMBER, '20, 4');
+            $table->add_field('target', XMLDB_TYPE_NUMBER, '20, 4');
+            $table->add_field('frequency', XMLDB_TYPE_CHAR, '12', null, XMLDB_NOTNULL, null, 'monthly');
+            $table->add_field('direction', XMLDB_TYPE_CHAR, '6', null, XMLDB_NOTNULL, null, 'higher');
+            $table->add_field('effectivefrom', XMLDB_TYPE_CHAR, '7');
+            $table->add_field('courses', XMLDB_TYPE_TEXT);
+            $table->add_field('useweights', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('sortorder', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('usermodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+            $dbman->create_table($table);
+        }
+        $table = new xmldb_table('local_bi_kpi_batch');
+        if (!$dbman->table_exists($table)) {
+            $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+            $table->add_field('ref', XMLDB_TYPE_CHAR, '32', null, XMLDB_NOTNULL);
+            $table->add_field('source', XMLDB_TYPE_CHAR, '10', null, XMLDB_NOTNULL, null, 'csv');
+            $table->add_field('filename', XMLDB_TYPE_CHAR, '255');
+            $table->add_field('total', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('accepted', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('rejected', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('rejects', XMLDB_TYPE_TEXT);
+            $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+            $dbman->create_table($table);
+        }
+        upgrade_plugin_savepoint(true, 2026113000, 'local', 'businessintelligence');
+    }
+
     return true;
 }

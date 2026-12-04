@@ -17,6 +17,13 @@ function local_skillgap_extend_navigation(global_navigation $nav): void {
  * @param int $manageruserid  The manager's Moodle user ID.
  * @return array  Array of stdClass user records.
  */
+function local_skillgap_dept_has_active_users(string $dept_name): bool {
+       global $DB;
+       return $DB->record_exists_sql(
+           "SELECT 1 FROM {user} WHERE department = ? AND deleted = 0 AND suspended = 0",
+           [$dept_name]
+       );
+   }
 function local_skillgap_get_team($manageruserid): array {
     global $DB;
 
@@ -214,41 +221,57 @@ function local_skillgap_send_notification(int $userid, string $type, string $sub
  * Compute and store competency scores for a completed attempt.
  * Returns array of [compid => score_record].
  */
+/**
+ * Compute and store competency scores for a completed attempt.
+ * Splits by subcompid: main-level (subcompid = null), sub, and sub-sub
+ * questions each get their own score row, since course mappings and
+ * auto-enrolment can differ per level.
+ * Returns array of [compid:subcompid => score_record].
+ */
 function local_skillgap_compute_scores(int $attemptid): array {
     global $DB;
 
     $attempt = $DB->get_record('local_skillgap_attempt', ['id' => $attemptid], '*', MUST_EXIST);
 
-    // Get all responses for this attempt, grouped by compid.
-    $responses = $DB->get_records('local_skillgap_response', ['attemptid' => $attemptid]);
+    // Join with question so we know which level (main/sub/subsub) each response belongs to.
+    $responses = $DB->get_records_sql(
+        "SELECT r.id, r.iscorrect, r.compid, q.subcompid
+           FROM {local_skillgap_response} r
+           JOIN {local_skillgap_question} q ON q.id = r.questionid
+          WHERE r.attemptid = :aid",
+        ['aid' => $attemptid]
+    );
 
-    // Group by competency.
+    // Group by compid + subcompid. subcompid = 0 means main-level.
     $bycomp = [];
     foreach ($responses as $r) {
-        if (!isset($bycomp[$r->compid])) {
-            $bycomp[$r->compid] = ['correct' => 0, 'total' => 0];
+        $subid = (!empty($r->subcompid) && (int)$r->subcompid > 0) ? (int)$r->subcompid : 0;
+        $key   = $r->compid . ':' . $subid;
+        if (!isset($bycomp[$key])) {
+            $bycomp[$key] = ['compid' => (int)$r->compid, 'subcompid' => $subid, 'correct' => 0, 'total' => 0];
         }
-        $bycomp[$r->compid]['total']++;
+        $bycomp[$key]['total']++;
         if ($r->iscorrect) {
-            $bycomp[$r->compid]['correct']++;
+            $bycomp[$key]['correct']++;
         }
     }
 
     $now    = time();
     $scores = [];
 
-    foreach ($bycomp as $compid => $counts) {
-        // Use actual number of questions answered as maxscore (not hardcoded 5).
-        // This handles assessments with main + sub + subsub entries for the same compid.
-        $actual_total = max(1, (int)$counts['total']);
+    foreach ($bycomp as $key => $counts) {
+        $compid    = $counts['compid'];
+        $subcompid = $counts['subcompid']; // 0 = main level
+
+        $actual_total   = max(1, (int)$counts['total']);
         $actual_correct = min((int)$counts['correct'], $actual_total);
-        // Normalise score to 0–5 scale (5 = fully correct).
         $score  = round(($actual_correct / $actual_total) * 5, 2);
         $status = local_skillgap_get_status($score);
 
         $record = (object) [
             'userid'       => $attempt->userid,
             'compid'       => $compid,
+            'subcompid'    => $subcompid ?: null,
             'assessmentid' => $attempt->assessmentid,
             'attemptid'    => $attemptid,
             'score'        => $score,
@@ -258,11 +281,15 @@ function local_skillgap_compute_scores(int $attemptid): array {
         ];
 
         $record->id = $DB->insert_record('local_skillgap_score', $record);
-        $scores[$compid] = $record;
+        $scores[$key] = $record;
 
-        // Auto-enrol if not competent.
+        // Auto-enrol if not competent — route to the right mapping table by level.
         if ($status !== 'competent') {
-            local_skillgap_auto_enrol($attempt->userid, $compid);
+            if ($subcompid) {
+                local_skillgap_auto_enrol_subcomp($attempt->userid, $subcompid);
+            } else {
+                local_skillgap_auto_enrol($attempt->userid, $compid);
+            }
         }
     }
 
@@ -270,15 +297,60 @@ function local_skillgap_compute_scores(int $attemptid): array {
 }
 
 /**
+ * Auto-enrol a user in all courses mapped to a sub-competency or sub-sub-competency
+ * (manual enrol). Mirrors local_skillgap_auto_enrol() but reads from
+ * local_skillgap_subcomp_course instead of local_skillgap_comp_course.
+ */
+function local_skillgap_auto_enrol_subcomp(int $userid, int $subcompid): void {
+    global $DB;
+
+    $mappings = $DB->get_records('local_skillgap_subcomp_course', ['subcompid' => $subcompid]);
+    if (empty($mappings)) {
+        return;
+    }
+
+    $enrolplugin = enrol_get_plugin('manual');
+    if (!$enrolplugin) {
+        return;
+    }
+
+    $subname = $DB->get_field('local_skillgap_subcomp', 'name', ['id' => $subcompid]) ?: '';
+
+    foreach ($mappings as $m) {
+        $context = context_course::instance($m->courseid, IGNORE_MISSING);
+        if (!$context) {
+            continue;
+        }
+        if (is_enrolled($context, $userid)) {
+            continue;
+        }
+        $instance = $DB->get_record('enrol', [
+            'courseid' => $m->courseid,
+            'enrol'    => 'manual',
+            'status'   => ENROL_INSTANCE_ENABLED,
+        ]);
+        if ($instance) {
+            $enrolplugin->enrol_user($instance, $userid, null, time());
+            local_skillgap_send_notification(
+                $userid,
+                'course_assigned',
+                get_string('notify_course_assigned_subject', 'local_skillgap'),
+                get_string('notify_course_assigned_body', 'local_skillgap', $subname)
+            );
+        }
+    }
+}
+
+/**
  * Get the latest score record for a user + competency.
  */
 function local_skillgap_latest_score(int $userid, int $compid): ?stdClass {
-    global $DB;
-    $sql = "SELECT * FROM {local_skillgap_score}
-             WHERE userid = :uid AND compid = :cid
-             ORDER BY timecreated DESC LIMIT 1";
-    return $DB->get_record_sql($sql, ['uid' => $userid, 'cid' => $compid]) ?: null;
-}
+       global $DB;
+       $sql = "SELECT * FROM {local_skillgap_score}
+                WHERE userid = :uid AND compid = :cid AND (subcompid IS NULL OR subcompid = 0)
+                ORDER BY timecreated DESC LIMIT 1";
+       return $DB->get_record_sql($sql, ['uid' => $userid, 'cid' => $compid]) ?: null;
+   }
 
 /**
  * Get progress score: current - previous attempt for a user + competency.

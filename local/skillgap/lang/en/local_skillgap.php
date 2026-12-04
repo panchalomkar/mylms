@@ -17,8 +17,10 @@ $string['weakzones']                = 'Weak Zone Analysis';
 $string['reports']                  = 'Reports';
 $string['settings']                 = 'Settings';
 $string['admin_panel']              = 'Admin Panel';
+$string['active_users']             = 'Active Users';
 $string['home']                     = 'Home';
 $string['add_department']           = 'Add Department';
+$string['sub_group_only'] = 'Grouping — see sub-competencies below';
 $string['add_designation']          = 'Add Designation';
 $string['add_competency']           = 'Add Competency';
 $string['add_question']             = 'Add Question';
@@ -34,6 +36,7 @@ $string['designation']              = 'Designation';
 $string['parent_designation']       = 'Parent Designation';
 $string['competency']               = 'Competency';
 $string['competency_name']          = 'Competency Name';
+$string['no_promotion_history'] = 'No promotion history yet. Keep completing assessments to progress toward your next role.';
 $string['description']              = 'Description';
 $string['question_text']            = 'Question Text';
 $string['option_a']                 = 'Option A';
@@ -181,7 +184,7 @@ $string['notify_promoted_subject']        = 'Congratulations — You Have Been P
 $string['notify_promoted_body']           = 'You have been promoted to {$a}. A new assessment cycle will begin.';
 $string['settings_openai_key']      = 'OpenAI API Key';
 $string['settings_openai_key_desc'] = 'Your OpenAI API key (GPT-4o) for AI-powered question generation.';
-$string['dept_sync_info']           = 'Departments are auto-populated from the <strong>department</strong> field on Moodle user profiles.';
+$string['dept_sync_info']           = 'Departments are auto-populated from the <strong>department</strong> field on user profiles.';
 $string['team_mapping_info']        = 'Team mapping uses the custom profile field <strong>repotingto</strong> (value = manager username).';
 $string['weakzone_info']            = 'Flagged when avg score &lt;90% OR &gt;50% of users are in Needs Improvement.';
 $string['cluster_score_info']       = 'Cluster score = average of mapped competency scores. &ge;80% = Strong, 60-79% = Moderate, &lt;60% = Weak.';
@@ -195,7 +198,7 @@ $string['not_ready_yet']            = 'Not ready yet';
 
 // ── Designation hierarchy (new profile-based system) ──────────────────────
 $string['desig_sync_from_profiles']   = 'Sync Designations from User Profiles';
-$string['desig_hierarchy_info']       = 'Designation names are sourced dynamically from the Moodle user profile field <code>designation</code>. The plugin stores only the hierarchy mapping (parent / sort order).';
+$string['desig_hierarchy_info']       = 'Designation names are sourced dynamically from the user profile field <code>designation</code>. The plugin stores only the hierarchy mapping (parent / sort order).';
 $string['desig_profile_field_missing']= 'No users found with a <code>designation</code> profile field in this department. Ensure the custom profile field shortname is exactly <strong>designation</strong>.';
 $string['designation_profile_field']  = 'designation';
 $string['desig_not_synced']           = 'Not yet synced to hierarchy';

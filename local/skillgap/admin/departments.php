@@ -15,6 +15,7 @@ $PAGE->navbar->add(get_string('pluginname', 'local_skillgap'), new moodle_url('/
 $PAGE->navbar->add(get_string('departments', 'local_skillgap'));
 
 $action = optional_param('action', '', PARAM_ALPHANUMEXT);
+ local_skillgap_sync_departments();
 if ($action && confirm_sesskey()) {
     if ($action === 'sync') {
         local_skillgap_sync_departments();

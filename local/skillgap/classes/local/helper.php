@@ -27,9 +27,7 @@ class helper {
         $comp_bars = [];
         foreach ($comps as $c) {
             $avg = (float)($DB->get_field_sql(
-                "SELECT AVG(score) FROM {local_skillgap_score}
-                  WHERE compid = ?
-                    AND userid IN (SELECT id FROM {user} WHERE deleted = 0 AND suspended = 0)", [$c->id]
+                "SELECT AVG(score) FROM {local_skillgap_score} WHERE compid = ? AND userid IN (SELECT id FROM {user} WHERE deleted = 0 AND suspended = 0)", [$c->id]
             ) ?? 0);
             $pct    = $avg > 0 ? min(100, round(($avg / 5) * 100)) : 0;
             $status = $pct >= 80 ? 'success' : ($pct >= 60 ? 'warning' : 'danger');
@@ -244,13 +242,15 @@ class helper {
                     'needs_improvement' => get_string('status_needs_improvement', 'local_skillgap'),
                 ][$sub_status ?? ''] ?? get_string('status_sub_competency', 'local_skillgap');
 
-                $sub_rows[] = [
+                                $sub_rows[] = [
+                    'compid'       => $s->compid,
                     'name'         => $sub->name,
                     'score'        => $sub_score_disp,
                     'pct'          => $sub_pct,
                     'has_score'    => $sub_score_val !== null,
                     'status_label' => $sub_status_label,
                     'badge_class'  => $sub_badge,
+                    'status_icon'  => ['success'=>'fa-check-circle','warning'=>'fa-exclamation-circle','danger'=>'fa-exclamation-triangle'][$sub_badge] ?? 'fa-minus-circle',
                     'is_competent' => ($sub_status === 'competent'),
                     'is_needs_imp' => ($sub_status === 'needs_improvement'),
                     'is_moderate'  => ($sub_status === 'moderate'),
@@ -258,6 +258,7 @@ class helper {
                 ];
             }
 
+                        $__bc = $badge_class[$s->status] ?? 'secondary';
             $rows[] = [
                 'compid'        => $s->compid,
                 'userid'        => $userid,
@@ -267,7 +268,8 @@ class helper {
                 'pct'           => $pct,
                 'status'        => $s->status,
                 'status_label'  => $status_labels[$s->status] ?? $s->status,
-                'badge_class'   => $badge_class[$s->status] ?? 'secondary',
+                'badge_class'   => $__bc,
+                'status_icon'   => ['success'=>'fa-check-circle','warning'=>'fa-exclamation-circle','danger'=>'fa-exclamation-triangle'][$__bc] ?? 'fa-minus-circle',
                 'progress_str'  => $prog_str,
                 'trend_up'      => $trend_up,
                 'trend_down'    => $trend_dn,
@@ -347,20 +349,17 @@ class helper {
                       WHERE ac.assessmentid = :aid ORDER BY c.name ASC",
                     ['aid' => $a->id]
                 );
-                $acomp_names  = implode(', ', array_column((array)$acomps, 'name'));
-                $acomp_count  = count($acomps);
-                $total_q_count= (int)$DB->count_records_sql(
-                    "SELECT COUNT(*) FROM {local_skillgap_question} q
-                       JOIN {local_skillgap_assess_comp} ac ON ac.compid = q.compid
-                      WHERE ac.assessmentid = :aid", ['aid' => $a->id]
-                );
-                $entry = [
-                    'id'          => $a->id,
-                    'title'       => $a->title,
-                    'frequency'   => ucfirst(str_replace('_', '-', $a->frequency)),
-                    'comp_names'  => $acomp_names,
-                    'comp_count'  => $acomp_count,
-                    'total_q'     => $total_q_count,
+               $acomp_names  = implode(', ', array_column((array)$acomps, 'name'));
+$acomp_count  = count($acomps);
+// Use same logic as admin assessments page (respects comp_type + subcompid).
+$total_q_count = self::count_assessment_questions($a->id);
+$entry = [
+    'id'          => $a->id,
+    'title'       => $a->title,
+    'frequency'   => ucfirst(str_replace('_', '-', $a->frequency)),
+    'comp_names'  => $acomp_names,
+    'comp_count'  => $acomp_count,
+    'total_q'     => $total_q_count,
                     'url'         => (new \moodle_url('/local/skillgap/user/assessment.php',
                                         ['id' => $a->id]))->out(false),
                 ];
@@ -434,14 +433,15 @@ class helper {
             foreach ($all_assessments as $asmt) {
                 // Count competencies and questions.
                 // Each competency contributes exactly 5 questions to the assessment.
-                $comp_info_sql = "SELECT c.id, c.name,
-                                         (SELECT COUNT(*) FROM {local_skillgap_question} q WHERE q.compid = c.id) AS q_count
-                                    FROM {local_skillgap_comp} c
-                                    JOIN {local_skillgap_assess_comp} ac ON ac.compid = c.id
-                                   WHERE ac.assessmentid = :aid ORDER BY c.name ASC";
-                $asmt_comps = $DB->get_records_sql($comp_info_sql, ['aid' => $asmt->id]);
-                // 5 questions per competency (as per assessment rule).
-                $total_q    = count($asmt_comps) * 5;
+         // Count distinct competencies for display.
+// Count distinct competencies for display.
+$comp_info_sql = "SELECT DISTINCT c.id, c.name
+                    FROM {local_skillgap_comp} c
+                    JOIN {local_skillgap_assess_comp} ac ON ac.compid = c.id
+                   WHERE ac.assessmentid = :aid ORDER BY c.name ASC";
+$asmt_comps = $DB->get_records_sql($comp_info_sql, ['aid' => $asmt->id]);
+// Use same logic as admin assessments page (respects comp_type + subcompid).
+$total_q = self::count_assessment_questions($asmt->id);
 
                 // Check attempt status.
                 $attempt = $DB->get_record_sql(
@@ -477,15 +477,25 @@ class helper {
                         $resp_total++;
                         if ($r->iscorrect) { $resp_correct++; }
                     }
-                    $overall_pct = $resp_total > 0 ? round(($resp_correct / $resp_total) * 100) : 0;
+                    $overall_pct = $total_q > 0 ? round(($resp_correct / $total_q) * 100) : 0;
                     $row['overall_pct']   = $overall_pct;
                     $row['overall_badge'] = $overall_pct >= 80 ? 'success' : ($overall_pct >= 60 ? 'warning' : 'danger');
+                    $row['is_competent']  = ($overall_pct >= 80);  // competent → no retake, show status instead
                     $assigned_completed[] = $row;
-                } else {
+                               } else {
                     $row['attemptid'] = $attempt->id;
+                                       $row['answered']     = (int)$DB->count_records('local_skillgap_response', ['attemptid' => $attempt->id]);
+                    $row['answered_pct'] = $total_q > 0 ? (int) round($row['answered'] / $total_q * 100) : 0;
                     $assigned_running[] = $row;
                 }
             }
+        }
+
+        // Avg Score card = average of per-assessment scores across COMPLETED (accessed) assessments only.
+        if (!empty($assigned_completed)) {
+            $__acc_sum = 0;
+            foreach ($assigned_completed as $__acc) { $__acc_sum += (int) ($__acc['overall_pct'] ?? 0); }
+            $avg_score = (int) round($__acc_sum / count($assigned_completed));
         }
 
         // ─── Assigned Competencies (from active assessments) ──────────────────
@@ -503,26 +513,105 @@ class helper {
                          JOIN {local_skillgap_assessment}  a  ON a.id = ac.assessmentid
                         WHERE a.deptid = :deptid AND a.status = 'active'$ac_desig_clause
                         ORDER BY c.name ASC";
+                      // Use the SAME per-competency totals already built for Competency
+            // Results ($rows) so both sections show an identical value.
+                      $rows_by_comp = [];
+            foreach ($rows as $rr) { $rows_by_comp[$rr['compid']] = $rr; }
+
             $acomps = $DB->get_records_sql($ac_sql, $ac_params);
             foreach ($acomps as $ac) {
-                $latest = \local_skillgap_latest_score($userid, $ac->id);
-                $status = $latest ? $latest->status : 'not_attempted';
+                $r      = $rows_by_comp[$ac->id] ?? null;
+                $status = $r ? $r['status'] : 'not_attempted';
                 $badge  = [
                     'competent'          => 'success',
                     'moderate'           => 'warning',
                     'needs_improvement'  => 'danger',
                     'not_attempted'      => 'secondary',
                 ][$status] ?? 'secondary';
+
+                               // Only sub-competencies ASSIGNED to this comp (mapped via
+                // assess_comp) count — not every sub that exists in subcomp.
+                $assigned_sub_names = $DB->get_records_sql(
+                    "SELECT DISTINCT sub.name
+                       FROM {local_skillgap_assess_comp} ac
+                       JOIN {local_skillgap_subcomp} sub ON sub.id = ac.subcompid
+                      WHERE ac.compid = :cid
+                        AND ac.comp_type IN ('sub','subsub')
+                        AND ac.subcompid IS NOT NULL AND ac.subcompid > 0",
+                    ['cid' => $ac->id]
+                );
+                $assigned_names = [];
+                foreach ($assigned_sub_names as $asn) { $assigned_names[$asn->name] = true; }
+
+                // Score = LATEST completed attempt per assessment that includes this
+                // competency. If several assessments cover it, AVERAGE those (never sum).
+                $__asmt_params = ['cid' => $ac->id, 'deptid' => $deptid];
+                $__asmt_desig  = '';
+                if ($ud_desigid) { $__asmt_desig = ' AND a.desigid = :desigid'; $__asmt_params['desigid'] = $ud_desigid; }
+                $__asmt_ids = $DB->get_fieldset_sql(
+                    "SELECT DISTINCT a.id
+                       FROM {local_skillgap_assessment} a
+                       JOIN {local_skillgap_assess_comp} ac ON ac.assessmentid = a.id
+                      WHERE ac.compid = :cid AND a.deptid = :deptid AND a.status = 'active'" . $__asmt_desig,
+                    $__asmt_params
+                );
+                $__pcts = [];
+                foreach ($__asmt_ids as $__aid) {
+                    // Latest completed attempt for this assessment.
+                    $__att = $DB->get_record_sql(
+                        "SELECT id FROM {local_skillgap_attempt}
+                          WHERE userid = :uid AND assessmentid = :aid AND status = 'completed'
+                          ORDER BY timecreated DESC LIMIT 1",
+                        ['uid' => $userid, 'aid' => $__aid]
+                    );
+                    if (!$__att) { continue; }
+                    // Correct answers for this competency in that latest attempt.
+                    $__corr = (int) ($DB->get_field_sql(
+                        "SELECT SUM(r.iscorrect)
+                           FROM {local_skillgap_response} r
+                           JOIN {local_skillgap_question} q ON q.id = r.questionid
+                          WHERE r.attemptid = :aid AND q.compid = :cid",
+                        ['aid' => $__att->id, 'cid' => $ac->id]
+                    ) ?? 0);
+                    // Total questions of this competency assigned in THIS assessment.
+                    $__tot = (int) $DB->count_records_sql(
+                        "SELECT COUNT(q.id)
+                           FROM {local_skillgap_question} q
+                          WHERE q.compid = :cid1
+                            AND (
+                              ((q.subcompid IS NULL OR q.subcompid = 0)
+                                 AND EXISTS (SELECT 1 FROM {local_skillgap_assess_comp} ac
+                                              WHERE ac.assessmentid = :aid1 AND ac.compid = :cid2 AND ac.comp_type = 'main'))
+                              OR q.subcompid IN (SELECT ac.subcompid FROM {local_skillgap_assess_comp} ac
+                                                  WHERE ac.assessmentid = :aid2 AND ac.compid = :cid3
+                                                    AND ac.comp_type IN ('sub','subsub') AND ac.subcompid > 0)
+                            )",
+                        ['cid1' => $ac->id, 'cid2' => $ac->id, 'cid3' => $ac->id, 'aid1' => $__aid, 'aid2' => $__aid]
+                    );
+                    if ($__tot <= 0) { continue; }
+                    $__pcts[] = min(100, (int) round(($__corr / $__tot) * 100));
+                }
+                $__has_resp = !empty($__pcts);
+                $ac_pct = $__has_resp ? (int) round(array_sum($__pcts) / count($__pcts)) : 0;
+
+                // Status follows the SAME score: >=80 competent, >=60 moderate, else needs improvement.
+                $__st    = $__has_resp
+                    ? ($ac_pct >= 80 ? 'competent' : ($ac_pct >= 60 ? 'moderate' : 'needs_improvement'))
+                    : 'not_attempted';
+                $__badge = ['competent'=>'success','moderate'=>'warning','needs_improvement'=>'danger','not_attempted'=>'secondary'][$__st];
+                $__label = $__has_resp ? get_string('status_' . $__st, 'local_skillgap') : 'Not Attempted';
+
                 $assigned_competencies[] = [
                     'id'          => $ac->id,
                     'name'        => $ac->name,
                     'description' => $ac->description,
-                    'status'      => $status,
-                    'status_label'=> ucwords(str_replace('_', ' ', $status)),
-                    'badge_class' => $badge,
-                   'score' => ($latest && $latest->maxscore > 0)
-    ? min(100, round(($latest->score / $latest->maxscore) * 100)) . '%'
-    : '—',
+                    'status'      => $__st,
+                    'status_label'=> $__label,
+                    'badge_class' => $__badge,
+                    'status_icon' => ['success'=>'fa-check-circle','warning'=>'fa-exclamation-circle','danger'=>'fa-exclamation-triangle'][$__badge] ?? 'fa-minus-circle',
+                    'pct'         => $ac_pct,
+                    'score'       => $__has_resp ? $ac_pct . '%' : '—',
+                    'sub_count'   => $DB->count_records('local_skillgap_subcomp', ['compid' => $ac->id, 'parentsubid' => null]),
                 ];
             }
         }
@@ -559,6 +648,14 @@ class helper {
             }
         }
 
+                // Competencies Met + promotion readiness from ASSIGNED competencies (not just assessed).
+        $assigned_total = count($assigned_competencies);
+        $assigned_met   = 0;
+        foreach ($assigned_competencies as $acx) {
+            if (($acx['status'] ?? '') === 'competent') { $assigned_met++; }
+        }
+        $readiness_pct = $assigned_total > 0 ? (int) round($assigned_met / $assigned_total * 100) : $avg_score;
+
         return [
             'userid'               => $userid,
             'fullname'             => fullname($user),
@@ -570,8 +667,9 @@ class helper {
             'avg_score'            => $avg_score,
             'weakest_competency'   => $weakest_name ?: '-',
             'overall_progress'     => ($overall_progress >= 0 ? '+' : '') . $overall_progress,
-            'competent_count'      => $competent_count,
-            'total_count'          => $total_comps,
+                      'competent_count'      => $assigned_total > 0 ? $assigned_met   : $competent_count,
+            'total_count'          => $assigned_total > 0 ? $assigned_total : $total_comps,
+            'readiness_pct'        => $readiness_pct,
             'competency_rows'      => $rows,
             'has_scores'           => !empty($rows),  // guard for radar+results section (avoids N duplicates)
             'has_pending'             => !empty($pending_assessment),
@@ -624,7 +722,7 @@ class helper {
             'wwwroot'                 => $CFG->wwwroot,
             'sesskey'                 => sesskey(),
             // ── Promotion history for this user ──────────────────────────
-            'promotion_history'       => (function() use ($DB, $userid) {
+            'promotion_history'       => ($__promo_hist = (function() use ($DB, $userid) {
                 $rows = $DB->get_records_sql(
                     "SELECT p.timepromoted,
                             hf.designation_name AS from_desig,
@@ -638,6 +736,9 @@ class helper {
                 );
                 $history = [];
                 foreach ($rows as $r) {
+                    if (empty($r->from_desig) && empty($r->to_desig)) {
+                        continue;
+                    }
                     $history[] = [
                         'from_desig' => $r->from_desig ?: '—',
                         'to_desig'   => $r->to_desig   ?: '—',
@@ -646,14 +747,14 @@ class helper {
                     ];
                 }
                 return $history;
-            })(),
-            'has_promotion_history'   => (bool)$DB->record_exists('local_skillgap_promotion',
-                                            ['userid' => $userid, 'status' => 'promoted']),
+            })()),
+            'has_promotion_history'   => !empty($__promo_hist),
+            'promo_history_message'   => get_string('no_promotion_history', 'local_skillgap'),
             // ── Past competency snapshots (one per completed attempt) ─────
             'past_competency_snapshots' => (function() use ($DB, $userid) {
                 // Get all completed attempts, newest first.
                 $attempts = $DB->get_records_sql(
-                    "SELECT a.id, a.timecompleted, ass.title AS assessment_title
+                    "SELECT a.id, a.assessmentid, a.timecompleted, ass.title AS assessment_title
                        FROM {local_skillgap_attempt} a
                        JOIN {local_skillgap_assessment} ass ON ass.id = a.assessmentid
                       WHERE a.userid = :uid AND a.status = 'completed'
@@ -662,34 +763,57 @@ class helper {
                 );
                 $snapshots = [];
                 foreach ($attempts as $att) {
-                    $scores = $DB->get_records_sql(
-                        "SELECT s.score, s.maxscore, s.status, c.name AS compname
-                           FROM {local_skillgap_score} s
-                           JOIN {local_skillgap_comp} c ON c.id = s.compid
-                          WHERE s.attemptid = :aid
+                    // Per-competency score from THIS attempt's responses:
+                    // correct answers / total questions of that competency * 100.
+                    $resp_rows = $DB->get_records_sql(
+                        "SELECT q.compid, c.name AS compname,
+                                SUM(r.iscorrect) AS correct, COUNT(*) AS answered
+                           FROM {local_skillgap_response} r
+                           JOIN {local_skillgap_question} q ON q.id = r.questionid
+                           JOIN {local_skillgap_comp} c ON c.id = q.compid
+                          WHERE r.attemptid = :aid
+                          GROUP BY q.compid, c.name
                           ORDER BY c.name ASC",
                         ['aid' => $att->id]
                     );
                     $comp_snaps = [];
-                    $total_pct  = 0;
-                    $cnt        = 0;
-                   foreach ($scores as $sc) {
-    // ✅ FIX: clamp pct to 100 max; score may exceed maxscore if
-    // multiple questions aggregate but maxscore = single question max
-    $raw_pct = $sc->maxscore > 0 ? ($sc->score / $sc->maxscore) * 100 : 0;
-    $pct = min(100, (int) round($raw_pct));  // ← clamp to 100
-
-    $badge = ['competent' => 'success', 'moderate' => 'warning',
-              'needs_improvement' => 'danger'][$sc->status] ?? 'secondary';
-    $comp_snaps[] = [
-        'compname'     => $sc->compname,
-        'score_pct'    => $pct,
-        'status_label' => ucwords(str_replace('_', ' ', $sc->status)),
-        'badge_class'  => $badge,
-    ];
-    $total_pct += $pct;
-    $cnt++;
-}
+                    foreach ($resp_rows as $cr) {
+                        $cc    = (int) $cr->correct;
+                        // Total questions of this competency assigned in THIS assessment.
+                        $ctot  = (int) $DB->count_records_sql(
+                            "SELECT COUNT(q.id)
+                               FROM {local_skillgap_question} q
+                              WHERE q.compid = :cid1
+                                AND (
+                                  ((q.subcompid IS NULL OR q.subcompid = 0)
+                                     AND EXISTS (SELECT 1 FROM {local_skillgap_assess_comp} ac
+                                                  WHERE ac.assessmentid = :aid1 AND ac.compid = :cid2 AND ac.comp_type = 'main'))
+                                  OR q.subcompid IN (SELECT ac.subcompid FROM {local_skillgap_assess_comp} ac
+                                                      WHERE ac.assessmentid = :aid2 AND ac.compid = :cid3
+                                                        AND ac.comp_type IN ('sub','subsub') AND ac.subcompid > 0)
+                                )",
+                            ['cid1' => $cr->compid, 'cid2' => $cr->compid, 'cid3' => $cr->compid,
+                             'aid1' => $att->assessmentid, 'aid2' => $att->assessmentid]
+                        );
+                        if ($ctot <= 0) { $ctot = (int) $cr->answered; }
+                        $pct    = $ctot > 0 ? min(100, (int) round($cc / $ctot * 100)) : 0;
+                        $status = $pct >= 80 ? 'competent' : ($pct >= 60 ? 'moderate' : 'needs_improvement');
+                        $badge  = ['competent' => 'success', 'moderate' => 'warning',
+                                   'needs_improvement' => 'danger'][$status] ?? 'secondary';
+                        $comp_snaps[] = [
+                            'compname'     => $cr->compname,
+                            'score_pct'    => $pct,
+                            'status_label' => get_string('status_' . $status, 'local_skillgap'),
+                            'badge_class'  => $badge,
+                            'status_icon'  => ['success'=>'fa-check-circle','warning'=>'fa-exclamation-circle','danger'=>'fa-exclamation-triangle'][$badge] ?? 'fa-minus-circle',
+                        ];
+                    }
+                    // Record overall = correct answers / total questions in the assessment.
+                    $__att_corr = (int) ($DB->get_field_sql(
+                        "SELECT SUM(r.iscorrect) FROM {local_skillgap_response} r WHERE r.attemptid = :aid",
+                        ['aid' => $att->id]) ?? 0);
+                    $__att_tot  = self::count_assessment_questions($att->assessmentid);
+                    $__att_avg  = $__att_tot > 0 ? (int) round($__att_corr / $__att_tot * 100) : 0;
                     if (empty($comp_snaps)) {
                         continue;
                     }
@@ -697,7 +821,7 @@ class helper {
                         'assessment_title' => $att->assessment_title,
                         'date'             => userdate($att->timecompleted,
                             get_string('strftimedatefullshort', 'core_langconfig')),
-                        'avg_pct'          => $cnt ? round($total_pct / $cnt) : 0,
+                        'avg_pct'          => $__att_avg,
                         'comp_snaps'       => $comp_snaps,
                     ];
                 }
@@ -917,23 +1041,26 @@ class helper {
     // ─── DEPARTMENTS ─────────────────────────────────────────────────
 
     public static function departments_data(): array {
-        global $DB, $CFG;
-        \local_skillgap_sync_departments();
-        $depts = $DB->get_records('local_skillgap_dept', null, 'name ASC');
-        $rows  = [];
-        foreach ($depts as $d) {
-            $user_count = $DB->count_records_sql(
-                "SELECT COUNT(*) FROM {user} WHERE department = ? AND deleted = 0 AND suspended = 0",
-                [$d->name]
-            );
-            $rows[] = [
-                'id'         => $d->id,
-                'name'       => $d->name,
-                'user_count' => $user_count,
-            ];
+    global $DB, $CFG;
+    \local_skillgap_sync_departments();
+    $depts = $DB->get_records('local_skillgap_dept', null, 'name ASC');
+    $rows  = [];
+    foreach ($depts as $d) {
+        $user_count = $DB->count_records_sql(
+            "SELECT COUNT(*) FROM {user} WHERE department = ? AND deleted = 0 AND suspended = 0",
+            [$d->name]
+        );
+        if ($user_count === 0) {
+            continue; // Skip stale departments with no matching users.
         }
-        return ['departments' => $rows, 'wwwroot' => $CFG->wwwroot, 'sesskey' => sesskey()];
+        $rows[] = [
+            'id'         => $d->id,
+            'name'       => $d->name,
+            'user_count' => $user_count,
+        ];
     }
+    return ['departments' => $rows, 'wwwroot' => $CFG->wwwroot, 'sesskey' => sesskey()];
+}
 
     // ─── DESIGNATIONS ────────────────────────────────────────────────
 
@@ -1348,14 +1475,15 @@ class helper {
     public static function assessments_data(): array {
         global $DB, $CFG;
 
-        $list = $DB->get_records_sql(
-            "SELECT a.id, a.title, a.frequency, a.status, a.startdate, a.enddate,
-                    d.name AS dept_name, des.designation_name AS desig_name
-               FROM {local_skillgap_assessment} a
-               JOIN {local_skillgap_dept}              d   ON d.id   = a.deptid
-               JOIN {local_skillgap_desig_hierarchy}   des ON des.id = a.desigid
-              ORDER BY a.timecreated DESC"
-        );
+       $list = $DB->get_records_sql(
+    "SELECT a.id, a.title, a.frequency, a.status, a.startdate, a.enddate,
+            a.deptid, a.desigid,
+            d.name AS dept_name, des.designation_name AS desig_name
+       FROM {local_skillgap_assessment} a
+       JOIN {local_skillgap_dept}              d   ON d.id   = a.deptid
+       JOIN {local_skillgap_desig_hierarchy}   des ON des.id = a.desigid
+      ORDER BY a.timecreated DESC"
+);
 
         $rows = [];
         foreach ($list as $a) {
@@ -1414,14 +1542,16 @@ class helper {
                 'dept_name'        => $a->dept_name,
                 'desig_name'       => $a->desig_name,
                 'frequency'        => ucfirst(str_replace('_', '-', $a->frequency)),
-                'comp_count'       => $comp_count,
+                               'comp_count'       => $comp_count,
+                'has_comp_details' => !empty($comp_details),
+                'comp_count_one'   => ($comp_count === 1),
                 'comp_names_str'   => implode(', ', $comp_names),
                 'comp_details'     => $comp_details,
                 'total_questions'  => $total_q,
                 'all_have_5q'      => $all_have_5q,
                 'status'           => $a->status,
                 'status_label'     => $a->status === 'draft' ? 'Draft' : ucfirst($a->status),
-                'status_badge'     => ['active' => 'success', 'draft' => 'secondary', 'pending' => 'warning', 'overdue' => 'danger'][$a->status] ?? 'secondary',
+                'status_badge'     => ['active' => 'success', 'draft' => 'secondary', 'pending' => 'warning', 'scheduled' => 'warning', 'completed' => 'info', 'overdue' => 'danger'][$a->status] ?? 'secondary',
                 'is_draft'         => $a->status === 'draft',
                 'is_active'        => $a->status === 'active',
                 'can_publish'      => $a->status !== 'active' && $all_have_5q,
@@ -1574,7 +1704,8 @@ class helper {
             'assessment_title'  => $assessment->title,
             'userid'            => $userid,
             'is_adaptive'       => $is_adaptive,
-            'comp_blocks'       => $comp_blocks,
+                        'comp_blocks'      => $comp_blocks,
+            'has_comp_blocks'  => !empty($comp_blocks),
             'total_q'           => $total_q,
             'wwwroot'           => $CFG->wwwroot,
             'sesskey'           => sesskey(),
@@ -1583,178 +1714,185 @@ class helper {
 
     // ─── COMPETENCY ANALYTICS DASHBOARD ─────────────────────────────
 
-    public static function competency_analytics_data(int $compid = 0): array {
-        global $DB, $CFG;
+ public static function competency_analytics_data(int $compid = 0): array {
+    global $DB, $CFG;
 
-        // ── Summary table of all main competencies ──────────────────────
-        $comps = $DB->get_records('local_skillgap_comp', null, 'name ASC');
-        $comp_rows = [];
-        foreach ($comps as $c) {
-            $q_main  = (int)$DB->count_records_select('local_skillgap_question',
-                'compid = :cid AND (subcompid IS NULL OR subcompid = 0)', ['cid' => $c->id]);
-            $q_sub   = (int)$DB->count_records_select('local_skillgap_question',
-                'compid = :cid AND subcompid IS NOT NULL AND subcompid > 0', ['cid' => $c->id]);
-            $q_total = $q_main + $q_sub;
-            $sub_count = (int)$DB->count_records('local_skillgap_subcomp', ['compid' => $c->id]);
+    // ── Summary table of all main competencies ──────────────────────
+    $comps = $DB->get_records('local_skillgap_comp', null, 'name ASC');
+    $comp_rows = [];
+    foreach ($comps as $c) {
+        $q_main  = (int)$DB->count_records_select('local_skillgap_question',
+            'compid = :cid AND (subcompid IS NULL OR subcompid = 0)', ['cid' => $c->id]);
+        $q_sub   = (int)$DB->count_records_select('local_skillgap_question',
+            'compid = :cid AND subcompid IS NOT NULL AND subcompid > 0', ['cid' => $c->id]);
+        $q_total = $q_main + $q_sub;
+        $sub_count = (int)$DB->count_records('local_skillgap_subcomp', ['compid' => $c->id]);
 
-            // Assessments that include this competency.
-            $assess_count = (int)$DB->count_records('local_skillgap_assess_comp', ['compid' => $c->id]);
+        // Assessments that include this competency — count DISTINCT assessments,
+        // not assess_comp rows (a competency can have multiple rows per assessment
+        // when its sub/subsub competencies are also individually mapped).
+        $assess_count = (int)($DB->get_field_sql(
+            "SELECT COUNT(DISTINCT assessmentid) FROM {local_skillgap_assess_comp} WHERE compid = ?",
+            [$c->id]
+        ) ?? 0);
 
-            // Unique users who attempted assessments with this competency.
-                   $user_count = (int)$DB->count_records_sql(
+        // Unique users who attempted assessments with this competency.
+        $user_count = (int)$DB->count_records_sql(
             "SELECT COUNT(DISTINCT att.userid)
                FROM {local_skillgap_attempt} att
                JOIN {local_skillgap_assessment} a ON a.id = att.assessmentid
                JOIN {local_skillgap_assess_comp} ac ON ac.assessmentid = a.id
-               JOIN {user} u ON u.id = att.userid AND u.deleted = 0 AND u.suspended = 0
-              WHERE ac.compid = :cid AND att.status = 'completed'",
+              WHERE ac.compid = :cid AND att.status = 'completed'
+                AND att.userid IN (SELECT id FROM {user} WHERE deleted = 0 AND suspended = 0)",
             ['cid' => $c->id]
         );
 
         // Average score for this competency.
         $avg_score = (float)($DB->get_field_sql(
-            "SELECT AVG(score) FROM {local_skillgap_score}
-              WHERE compid = ?
-                AND userid IN (SELECT id FROM {user} WHERE deleted = 0 AND suspended = 0)", [$c->id]
+            "SELECT AVG(score) FROM {local_skillgap_score} WHERE compid = ? AND userid IN (SELECT id FROM {user} WHERE deleted = 0 AND suspended = 0)", [$c->id]
         ) ?? 0);
-            $avg_pct    = $avg_score > 0 ? min(100, round(($avg_score / 5) * 100)) : 0;
-            $score_class = $avg_pct >= 80 ? 'success' : ($avg_pct >= 60 ? 'warning' : 'danger');
+        $avg_pct    = $avg_score > 0 ? min(100, round(($avg_score / 5) * 100)) : 0;
+        $score_class = $avg_pct >= 80 ? 'success' : ($avg_pct >= 60 ? 'warning' : 'danger');
 
-            $comp_rows[] = [
-                'id'           => $c->id,
-                'name'         => $c->name,
-                'type'         => 'Main',
-                'status'       => $q_main >= 5 ? 'Ready' : 'Incomplete',
-                'status_badge' => $q_main >= 5 ? 'success' : 'warning',
-                'is_ready'     => ($q_main >= 5),
-                'q_total'      => $q_total,
-                'q_main'       => $q_main,
-                'sub_count'    => $sub_count,
-                'assess_count' => $assess_count,
-                'user_count'   => $user_count,
-                'avg_pct'      => $avg_pct,
-                'score_class'  => $score_class,
-                'score_green'  => ($avg_pct >= 80),
-                'score_yellow' => ($avg_pct >= 60 && $avg_pct < 80),
-                'score_red'    => ($avg_pct < 60),
-                'is_selected'  => ($c->id === $compid),
-            ];
-        }
+        $comp_rows[] = [
+            'id'           => $c->id,
+            'name'         => $c->name,
+            'type'         => 'Main',
+            'status'       => $q_main >= 5 ? 'Ready' : 'Incomplete',
+            'status_badge' => $q_main >= 5 ? 'success' : 'warning',
+            'is_ready'     => ($q_main >= 5),
+            'q_total'      => $q_total,
+            'q_main'       => $q_main,
+            'sub_count'    => $sub_count,
+            'assess_count' => $assess_count,
+            'user_count'   => $user_count,
+            'avg_pct'      => $avg_pct,
+            'score_class'  => $score_class,
+            'score_green'  => ($avg_pct >= 80),
+            'score_yellow' => ($avg_pct >= 60 && $avg_pct < 80),
+            'score_red'    => ($avg_pct < 60),
+            'is_selected'  => ($c->id === $compid),
+        ];
+    }
 
-        // ── Detail view for selected competency ─────────────────────────
-        $detail   = null;
-        $user_rows = [];
-        if ($compid) {
-            $comp = $DB->get_record('local_skillgap_comp', ['id' => $compid]);
-            if ($comp) {
-                $q_main  = (int)$DB->count_records_select('local_skillgap_question',
-                    'compid = :cid AND (subcompid IS NULL OR subcompid = 0)', ['cid' => $compid]);
-                $q_sub   = (int)$DB->count_records_select('local_skillgap_question',
-                    'compid = :cid AND subcompid IS NOT NULL AND subcompid > 0', ['cid' => $compid]);
-                $assess_count = (int)$DB->count_records('local_skillgap_assess_comp', ['compid' => $compid]);
-                           $user_count   = (int)$DB->count_records_sql(
+    // ── Detail view for selected competency ─────────────────────────
+    $detail   = null;
+    $user_rows = [];
+    if ($compid) {
+        $comp = $DB->get_record('local_skillgap_comp', ['id' => $compid]);
+        if ($comp) {
+            $q_main  = (int)$DB->count_records_select('local_skillgap_question',
+                'compid = :cid AND (subcompid IS NULL OR subcompid = 0)', ['cid' => $compid]);
+            $q_sub   = (int)$DB->count_records_select('local_skillgap_question',
+                'compid = :cid AND subcompid IS NOT NULL AND subcompid > 0', ['cid' => $compid]);
+            $assess_count = (int)($DB->get_field_sql(
+                "SELECT COUNT(DISTINCT assessmentid) FROM {local_skillgap_assess_comp} WHERE compid = ?",
+                [$compid]
+            ) ?? 0);
+            $user_count   = (int)$DB->count_records_sql(
                 "SELECT COUNT(DISTINCT att.userid)
                    FROM {local_skillgap_attempt} att
                    JOIN {local_skillgap_assessment} a ON a.id = att.assessmentid
                    JOIN {local_skillgap_assess_comp} ac ON ac.assessmentid = a.id
-                   JOIN {user} u ON u.id = att.userid AND u.deleted = 0 AND u.suspended = 0
-                  WHERE ac.compid = :cid AND att.status = 'completed'",
+                  WHERE ac.compid = :cid AND att.status = 'completed'
+                    AND att.userid IN (SELECT id FROM {user} WHERE deleted = 0 AND suspended = 0)",
                 ['cid' => $compid]
             );
-                $completion_pct = $user_count > 0
-                    ? round(($user_count / max(1, $DB->count_records('user', ['deleted' => 0, 'suspended' => 0]) - 1)) * 100)
-                    : 0;
+            $completion_pct = $user_count > 0
+                ? round(($user_count / max(1, $DB->count_records('user', ['deleted' => 0, 'suspended' => 0]) - 1)) * 100)
+                : 0;
 
-                // Sub-competency breakdown.
-                $subs    = $DB->get_records('local_skillgap_subcomp', ['compid' => $compid, 'parentsubid' => null], 'name ASC');
-                $sub_analytics = [];
-                foreach ($subs as $s) {
-                    $sq = (int)$DB->count_records('local_skillgap_question', ['compid' => $compid, 'subcompid' => $s->id]);
-                    $sub_analytics[] = ['name' => $s->name, 'q_count' => $sq, 'ready' => $sq >= 5];
-                }
+            // Sub-competency breakdown.
+            $subs    = $DB->get_records('local_skillgap_subcomp', ['compid' => $compid, 'parentsubid' => null], 'name ASC');
+            $sub_analytics = [];
+            foreach ($subs as $s) {
+                $sq = (int)$DB->count_records('local_skillgap_question', ['compid' => $compid, 'subcompid' => $s->id]);
+                $sub_analytics[] = ['name' => $s->name, 'q_count' => $sq, 'ready' => $sq >= 5];
+            }
 
-                $detail = [
-                    'id'             => $comp->id,
-                    'name'           => $comp->name,
-                    'q_main'         => $q_main,
-                    'q_sub'          => $q_sub,
-                    'q_total'        => $q_main + $q_sub,
-                    'assess_count'   => $assess_count,
-                    'user_count'     => $user_count,
-                    'completion_pct' => $completion_pct,
-                    'sub_analytics'  => $sub_analytics,
-                ];
+            $detail = [
+                'id'             => $comp->id,
+                'name'           => $comp->name,
+                'q_main'         => $q_main,
+                'q_sub'          => $q_sub,
+                'q_total'        => $q_main + $q_sub,
+                'assess_count'   => $assess_count,
+                'user_count'     => $user_count,
+                'completion_pct' => $completion_pct,
+                'sub_analytics'  => $sub_analytics,
+            ];
 
-                // Per-user performance for this competency.
-                $attempts = $DB->get_records_sql(
-                    "SELECT DISTINCT att.userid, u.firstname, u.lastname, u.email,
-                            COUNT(att.id) AS attempt_count,
-                            MAX(CASE WHEN att.status = 'completed' THEN 1 ELSE 0 END) AS has_completed
-                                         FROM {local_skillgap_attempt} att
-                   JOIN {user} u ON u.id = att.userid AND u.deleted = 0 AND u.suspended = 0
+            // Per-user performance for this competency.
+            $attempts = $DB->get_records_sql(
+                "SELECT DISTINCT att.userid, u.firstname, u.lastname, u.email,
+                        COUNT(att.id) AS attempt_count,
+                        MAX(CASE WHEN att.status = 'completed' THEN 1 ELSE 0 END) AS has_completed
+                   FROM {local_skillgap_attempt} att
+                   JOIN {user} u ON u.id = att.userid
                    JOIN {local_skillgap_assessment} a ON a.id = att.assessmentid
                    JOIN {local_skillgap_assess_comp} ac ON ac.assessmentid = a.id
                   WHERE ac.compid = :cid
+                    AND u.deleted = 0 AND u.suspended = 0
                   GROUP BY att.userid, u.firstname, u.lastname, u.email
-                      ORDER BY u.lastname ASC, u.firstname ASC
-                      LIMIT 50",
-                    ['cid' => $compid]
+                  ORDER BY u.lastname ASC, u.firstname ASC
+                  LIMIT 50",
+                ['cid' => $compid]
+            );
+            $rnum = 1;
+            foreach ($attempts as $att) {
+                $score = $DB->get_record_sql(
+                    "SELECT score, status FROM {local_skillgap_score}
+                      WHERE userid = :uid AND compid = :cid
+                      ORDER BY id DESC LIMIT 1",
+                    ['uid' => $att->userid, 'cid' => $compid]
                 );
-                $rnum = 1;
-                foreach ($attempts as $att) {
-                    $score = $DB->get_record_sql(
-                        "SELECT score, status FROM {local_skillgap_score}
-                          WHERE userid = :uid AND compid = :cid
-                          ORDER BY id DESC LIMIT 1",
-                        ['uid' => $att->userid, 'cid' => $compid]
-                    );
-                    $score_pct = $score ? round(($score->score / 5) * 100) : 0;
-                    $user_rows[] = [
-                        'num'          => $rnum++,
-                        'fullname'     => fullname((object)['firstname' => $att->firstname, 'lastname' => $att->lastname]),
-                        'email'        => $att->email,
-                        'attempts'     => (int)$att->attempt_count,
-                        'completed'    => (bool)$att->has_completed,
-                        'score_pct'    => $score_pct,
-                        'score_label'  => $score ? round($score->score, 1) . '/5' : 'N/A',
-                        'score_class'  => $score_pct >= 80 ? 'success' : ($score_pct >= 60 ? 'warning' : 'danger'),
-                        'status_label' => $score ? ucfirst(str_replace('_', ' ', $score->status)) : 'Not attempted',
-                        'has_score'    => !empty($score),
-                    ];
-                }
+                $score_pct = $score ? round(($score->score / 5) * 100) : 0;
+                $user_rows[] = [
+                    'num'          => $rnum++,
+                    'fullname'     => fullname((object)['firstname' => $att->firstname, 'lastname' => $att->lastname]),
+                    'email'        => $att->email,
+                    'attempts'     => (int)$att->attempt_count,
+                    'completed'    => (bool)$att->has_completed,
+                    'score_pct'    => $score_pct,
+                    'score_label'  => $score ? round($score->score, 1) . '/5' : 'N/A',
+                    'score_class'  => $score_pct >= 80 ? 'success' : ($score_pct >= 60 ? 'warning' : 'danger'),
+                    'status_label' => $score ? ucfirst(str_replace('_', ' ', $score->status)) : 'Not attempted',
+                    'has_score'    => !empty($score),
+                ];
             }
         }
+    }
 
-        // ── Summary stat cards (new UI) ────────────────────────────────
-        $total_comps_count = count($comp_rows);
-        $ready_count = count(array_filter($comp_rows, fn($r) => $r['status'] === 'Ready'));
-           $active_users_count = (int)$DB->count_records_sql(
+    // ── Summary stat cards (new UI) ────────────────────────────────
+    $total_comps_count = count($comp_rows);
+    $ready_count = count(array_filter($comp_rows, fn($r) => $r['status'] === 'Ready'));
+    $active_users_count = (int)$DB->count_records_sql(
         "SELECT COUNT(DISTINCT userid) FROM {local_skillgap_score}
           WHERE userid IN (SELECT id FROM {user} WHERE deleted = 0 AND suspended = 0)"
     );
-        $all_avg = 0;
-        $all_avg_cnt = 0;
-        foreach ($comp_rows as $cr) {
-            if ($cr['avg_pct'] > 0) { $all_avg += $cr['avg_pct']; $all_avg_cnt++; }
-        }
-        $site_avg_pct = $all_avg_cnt > 0 ? round($all_avg / $all_avg_cnt) : 0;
-
-        return [
-            'comp_rows'          => $comp_rows,
-            'has_comps'          => !empty($comp_rows),
-            'detail'             => $detail,
-            'has_detail'         => !empty($detail),
-            'user_rows'          => $user_rows,
-            'has_users'          => !empty($user_rows),
-            'selected_compid'    => $compid,
-            'total_comps_count'  => $total_comps_count,
-            'ready_count'        => $ready_count,
-            'active_users_count' => $active_users_count,
-            'site_avg_pct'       => $site_avg_pct,
-            'wwwroot'            => $CFG->wwwroot,
-            'sesskey'            => sesskey(),
-        ];
+    $all_avg = 0;
+    $all_avg_cnt = 0;
+    foreach ($comp_rows as $cr) {
+        if ($cr['avg_pct'] > 0) { $all_avg += $cr['avg_pct']; $all_avg_cnt++; }
     }
+    $site_avg_pct = $all_avg_cnt > 0 ? round($all_avg / $all_avg_cnt) : 0;
+
+    return [
+        'comp_rows'          => $comp_rows,
+        'has_comps'          => !empty($comp_rows),
+        'detail'             => $detail,
+        'has_detail'         => !empty($detail),
+        'user_rows'          => $user_rows,
+        'has_users'          => !empty($user_rows),
+        'selected_compid'    => $compid,
+        'total_comps_count'  => $total_comps_count,
+        'ready_count'        => $ready_count,
+        'active_users_count' => $active_users_count,
+        'site_avg_pct'       => $site_avg_pct,
+        'wwwroot'            => $CFG->wwwroot,
+        'sesskey'            => sesskey(),
+    ];
+}
 
     // ─── CLUSTERS ────────────────────────────────────────────────────
 
@@ -1773,10 +1911,8 @@ class helper {
             $comp_names = [];
             foreach ($comp_ids as $cid) {
                 $comp_names[] = $DB->get_field('local_skillgap_comp', 'name', ['id' => $cid]);
-                             $avg_cid = (float)($DB->get_field_sql(
-                    "SELECT AVG(score) FROM {local_skillgap_score}
-                      WHERE compid = ?
-                        AND userid IN (SELECT id FROM {user} WHERE deleted = 0 AND suspended = 0)", [$cid]
+                $avg_cid = (float)($DB->get_field_sql(
+                    "SELECT AVG(score) FROM {local_skillgap_score} WHERE compid = ? AND userid IN (SELECT id FROM {user} WHERE deleted = 0 AND suspended = 0)", [$cid]
                 ) ?? 0);
                 if ($avg_cid > 0) {
                     $score_sum += ($avg_cid / 5) * 100;
@@ -1965,185 +2101,296 @@ class helper {
 
     // ─── ANALYTICS REPORT: per-competency user list (image 2) ──────────────────
 
-    public static function analytics_report_data(int $compid): array {
-        global $DB, $CFG;
+public static function analytics_report_data(int $compid): array {
+    global $DB, $CFG;
 
-        $comp = $DB->get_record('local_skillgap_comp', ['id' => $compid], '*', MUST_EXIST);
+    $comp = $DB->get_record('local_skillgap_comp', ['id' => $compid], '*', MUST_EXIST);
 
-        // Summary stats.
-           $scores = $DB->get_records_sql(
+    // Summary stats.
+    $scores = $DB->get_records_sql(
         "SELECT s.userid, MAX(s.score) AS score, MAX(s.status) AS status
            FROM {local_skillgap_score} s
-           JOIN {user} u ON u.id = s.userid AND u.deleted = 0 AND u.suspended = 0
           WHERE s.compid = :cid
+            AND s.userid IN (SELECT id FROM {user} WHERE deleted = 0 AND suspended = 0)
           GROUP BY s.userid",
         ['cid' => $compid]
     );
 
-        $total_users       = count($scores);
-        $score_sum         = 0;
-        $competent_count   = 0;
-        $needs_imp_count   = 0;
-        foreach ($scores as $s) {
-            $pct = round(($s->score / 5) * 100);
-            $score_sum += $pct;
-            if ($s->status === 'competent')         { $competent_count++; }
-            if ($s->status === 'needs_improvement') { $needs_imp_count++; }
-        }
-        $avg_pct = $total_users > 0 ? round($score_sum / $total_users) : 0;
-
-        // Per-user rows.
-        $user_rows = [];
-        $rnum = 1;
-        foreach ($scores as $s) {
-            $u = $DB->get_record('user', ['id' => $s->userid], 'id,firstname,lastname,email,picture', IGNORE_MISSING);
-            if (!$u) { continue; }
-            $score_pct   = round(($s->score / 5) * 100);
-            $score_class = $score_pct >= 80 ? 'success' : ($score_pct >= 60 ? 'warning' : 'danger');
-            $status_map  = [
-                'competent'         => ['label' => get_string('status_competent',         'local_skillgap'), 'class' => 'success'],
-                'moderate'          => ['label' => get_string('status_moderate',          'local_skillgap'), 'class' => 'warning'],
-                'needs_improvement' => ['label' => get_string('status_needs_improvement', 'local_skillgap'), 'class' => 'danger'],
-            ];
-            $sm = $status_map[$s->status] ?? ['label' => ucfirst($s->status), 'class' => 'secondary'];
-
-            // Initials for avatar.
-            $initials = strtoupper(substr($u->firstname, 0, 1) . substr($u->lastname, 0, 1));
-
-            $user_rows[] = [
-                'num'           => $rnum++,
-                'userid'        => $u->id,
-                'fullname'      => fullname($u),
-                'email'         => $u->email,
-                'initials'      => $initials,
-                'score_pct'     => $score_pct,
-                'score_class'   => $score_class,
-                'score_green_u' => ($score_pct >= 80),
-                'score_yellow_u'=> ($score_pct >= 60 && $score_pct < 80),
-                'score_red_u'   => ($score_pct < 60),
-                'status_label'  => $sm['label'],
-                'status_class'  => $sm['class'],
-                'compid'        => $compid,
-            ];
-        }
-        // Sort by score desc.
-        usort($user_rows, fn($a, $b) => $b['score_pct'] - $a['score_pct']);
-        $rnum = 1;
-        foreach ($user_rows as &$r) { $r['num'] = $rnum++; }
-        unset($r);
-
-        $avg_class = $avg_pct >= 80 ? 'success' : ($avg_pct >= 60 ? 'warning' : 'danger');
-
-        // Sub-comps count.
-        $sub_count = (int)$DB->count_records('local_skillgap_subcomp', ['compid' => $compid]);
-
-        return [
-            'compid'           => $compid,
-            'comp_name'        => $comp->name,
-            'total_users'      => $total_users,
-            'avg_pct'          => $avg_pct,
-            'avg_class'        => $avg_class,
-            'competent_count'  => $competent_count,
-            'needs_imp_count'  => $needs_imp_count,
-            'sub_count'        => $sub_count,
-            'user_rows'        => $user_rows,
-            'has_users'        => !empty($user_rows),
-            'wwwroot'          => $CFG->wwwroot,
-            'sesskey'          => sesskey(),
-        ];
+    $total_users       = count($scores);
+    $score_sum         = 0;
+    $competent_count   = 0;
+    $needs_imp_count   = 0;
+    foreach ($scores as $s) {
+        $pct = min(100, round(($s->score / 5) * 100));
+        $score_sum += $pct;
+        if ($s->status === 'competent')         { $competent_count++; }
+        if ($s->status === 'needs_improvement') { $needs_imp_count++; }
     }
 
-    // ─── ANALYTICS USER DETAIL: per-user sub-competency breakdown (image 3) ────
+    // FIX: score_sum is already a sum of percentages — just average it directly.
+    $avg_pct   = $total_users > 0 ? min(100, round($score_sum / $total_users)) : 0;
+    $avg_class = $avg_pct >= 80 ? 'success' : ($avg_pct >= 60 ? 'warning' : 'danger');
 
-    public static function analytics_user_detail_data(int $compid, int $userid): array {
-        global $DB, $CFG;
-
-        $comp = $DB->get_record('local_skillgap_comp', ['id' => $compid], '*', MUST_EXIST);
-        $u    = $DB->get_record('user', ['id' => $userid], 'id,firstname,lastname,email', MUST_EXIST);
-
-        // Main competency score for this user.
-        $score_rec = $DB->get_record_sql(
-            "SELECT score, status FROM {local_skillgap_score}
-              WHERE userid = :uid AND compid = :cid ORDER BY id DESC LIMIT 1",
-            ['uid' => $userid, 'cid' => $compid]
-        );
-        $overall_pct   = $score_rec ? round(($score_rec->score / 5) * 100) : 0;
-        $overall_class = $overall_pct >= 80 ? 'success' : ($overall_pct >= 60 ? 'warning' : 'danger');
-        $status_map = [
+    // Per-user rows.
+    $user_rows = [];
+    $rnum = 1;
+    foreach ($scores as $s) {
+        $u = $DB->get_record('user', ['id' => $s->userid], 'id,firstname,lastname,email,picture', IGNORE_MISSING);
+        if (!$u) { continue; }
+        $score_pct = min(100, round(($s->score / 5) * 100));
+        $score_class = $score_pct >= 80 ? 'success' : ($score_pct >= 60 ? 'warning' : 'danger');
+        $status_map  = [
             'competent'         => ['label' => get_string('status_competent',         'local_skillgap'), 'class' => 'success'],
             'moderate'          => ['label' => get_string('status_moderate',          'local_skillgap'), 'class' => 'warning'],
             'needs_improvement' => ['label' => get_string('status_needs_improvement', 'local_skillgap'), 'class' => 'danger'],
         ];
-        $sm = $score_rec ? ($status_map[$score_rec->status] ?? ['label' => ucfirst($score_rec->status), 'class' => 'secondary'])
-                         : ['label' => 'Not Attempted', 'class' => 'secondary'];
+        $sm = $status_map[$s->status] ?? ['label' => ucfirst($s->status), 'class' => 'secondary'];
 
-        // Sub-competencies of this main competency.
-        $subs = $DB->get_records('local_skillgap_subcomp',
-            ['compid' => $compid, 'parentsubid' => null], 'name ASC');
+        $initials = strtoupper(substr($u->firstname, 0, 1) . substr($u->lastname, 0, 1));
 
-        $sub_rows  = [];
-        $completed_subs = 0;
-        foreach ($subs as $sub) {
-            // Score for this sub-competency (approximated from attempt responses on sub questions).
-            $sub_score_rec = $DB->get_record_sql(
-                "SELECT score, status FROM {local_skillgap_score}
-                  WHERE userid = :uid AND compid = :cid AND subcompid = :sid ORDER BY id DESC LIMIT 1",
-                ['uid' => $userid, 'cid' => $compid, 'sid' => $sub->id]
-            );
-            // Fallback: compute from responses.
-            if (!$sub_score_rec) {
-                $resp = $DB->get_record_sql(
-                    "SELECT COUNT(*) AS total,
-                            SUM(r.iscorrect) AS correct
-                       FROM {local_skillgap_response} r
-                       JOIN {local_skillgap_attempt} att ON att.id = r.attemptid
-                       JOIN {local_skillgap_question} q  ON q.id  = r.questionid
-                      WHERE att.userid = :uid AND q.compid = :cid AND q.subcompid = :sid
-                        AND att.status = 'completed'",
-                    ['uid' => $userid, 'cid' => $compid, 'sid' => $sub->id]
-                );
-                $sub_pct = ($resp && $resp->total > 0) ? round(($resp->correct / $resp->total) * 100) : 0;
-            } else {
-                $sub_pct = round(($sub_score_rec->score / 5) * 100);
-            }
-            $sub_class = $sub_pct >= 80 ? 'success' : ($sub_pct >= 60 ? 'warning' : 'danger');
-            $sub_status_key = $sub_pct >= 80 ? 'competent' : ($sub_pct >= 60 ? 'moderate' : 'needs_improvement');
-            $sub_sm = $status_map[$sub_status_key];
-            if ($sub_pct > 0) { $completed_subs++; }
-            $sub_rows[] = [
-                'name'         => $sub->name,
-                'score_pct'    => $sub_pct,
-                'score_class'  => $sub_class,
-                'score_green'  => ($sub_pct >= 80),
-                'score_yellow' => ($sub_pct >= 60 && $sub_pct < 80),
-                'score_red'    => ($sub_pct < 60),
-                'status_label' => $sub_sm['label'],
-                'status_class' => $sub_class,
-            ];
-        }
-        $sub_count      = count($subs);
-        $completion_pct = $sub_count > 0 ? round(($completed_subs / $sub_count) * 100) : 0;
-        $initials       = strtoupper(substr($u->firstname, 0, 1) . substr($u->lastname, 0, 1));
-
-        return [
-            'compid'         => $compid,
-            'comp_name'      => $comp->name,
-            'userid'         => $userid,
-            'fullname'       => fullname($u),
-            'email'          => $u->email,
-            'initials'       => $initials,
-            'overall_pct'    => $overall_pct,
-            'overall_class'  => $overall_class,
-            'status_label'   => $sm['label'],
-            'status_class'   => $sm['class'],
-            'sub_count'      => $sub_count,
-            'completion_pct' => $completion_pct,
-            'sub_rows'       => $sub_rows,
-            'has_subs'       => !empty($sub_rows),
-            'wwwroot'        => $CFG->wwwroot,
-            'sesskey'        => sesskey(),
+        $user_rows[] = [
+            'num'           => $rnum++,
+            'userid'        => $u->id,
+            'fullname'      => fullname($u),
+            'email'         => $u->email,
+            'initials'      => $initials,
+            'score_pct'     => $score_pct,
+            'score_class'   => $score_class,
+            'score_green_u' => ($score_pct >= 80),
+            'score_yellow_u'=> ($score_pct >= 60 && $score_pct < 80),
+            'score_red_u'   => ($score_pct < 60),
+            'status_label'  => $sm['label'],
+            'status_class'  => $sm['class'],
+            'compid'        => $compid,
         ];
     }
+    // Sort by score desc.
+    usort($user_rows, fn($a, $b) => $b['score_pct'] - $a['score_pct']);
+    $rnum = 1;
+    foreach ($user_rows as &$r) { $r['num'] = $rnum++; }
+    unset($r);
+
+    $sub_count = (int)$DB->count_records('local_skillgap_subcomp', ['compid' => $compid]);
+
+    return [
+        'compid'           => $compid,
+        'comp_name'        => $comp->name,
+        'total_users'      => $total_users,
+        'avg_pct'          => $avg_pct,
+        'avg_class'        => $avg_class,
+        'competent_count'  => $competent_count,
+        'needs_imp_count'  => $needs_imp_count,
+        'sub_count'        => $sub_count,
+        'user_rows'        => $user_rows,
+        'has_users'        => !empty($user_rows),
+        'wwwroot'          => $CFG->wwwroot,
+        'sesskey'          => sesskey(),
+    ];
+}
+
+    // ─── ANALYTICS USER DETAIL: per-user sub-competency breakdown (image 3) ────
+
+public static function analytics_user_detail_data(int $compid, int $userid): array {
+    global $DB, $CFG;
+
+    $comp = $DB->get_record('local_skillgap_comp', ['id' => $compid], '*', MUST_EXIST);
+    $u    = $DB->get_record('user', ['id' => $userid], 'id,firstname,lastname,email', MUST_EXIST);
+
+    // Main competency score for this user — use maxscore from record.
+    $score_rec = $DB->get_record_sql(
+        "SELECT score, maxscore, status FROM {local_skillgap_score}
+          WHERE userid = :uid AND compid = :cid AND (subcompid IS NULL OR subcompid = 0)
+          ORDER BY id DESC LIMIT 1",
+        ['uid' => $userid, 'cid' => $compid]
+    );
+    $overall_pct = 0;
+    if ($score_rec) {
+        $maxscore    = (!empty($score_rec->maxscore) && $score_rec->maxscore > 0)
+                       ? (float)$score_rec->maxscore : 5.0;
+        $overall_pct = min(100, round(((float)$score_rec->score / $maxscore) * 100));
+    }
+    $overall_class = $overall_pct >= 80 ? 'success' : ($overall_pct >= 60 ? 'warning' : 'danger');
+    $status_map = [
+        'competent'         => ['label' => get_string('status_competent',         'local_skillgap'), 'class' => 'success'],
+        'moderate'          => ['label' => get_string('status_moderate',          'local_skillgap'), 'class' => 'warning'],
+        'needs_improvement' => ['label' => get_string('status_needs_improvement', 'local_skillgap'), 'class' => 'danger'],
+    ];
+    $sm = $score_rec
+        ? ($status_map[$score_rec->status] ?? ['label' => ucfirst($score_rec->status), 'class' => 'secondary'])
+        : ['label' => 'Not Attempted', 'class' => 'secondary'];
+
+    // ── Determine which sub/sub-sub competencies are actually ASSIGNED ──────
+    // "Assigned" = mapped to this main competency via local_skillgap_assess_comp
+    // with comp_type 'sub' or 'subsub'. Anything not mapped to an assessment
+    // is excluded from this view, even if it exists in local_skillgap_subcomp.
+    $assigned_acs = $DB->get_records_select(
+        'local_skillgap_assess_comp',
+        "compid = :cid AND comp_type IN ('sub', 'subsub') AND subcompid IS NOT NULL AND subcompid > 0",
+        ['cid' => $compid]
+    );
+    $assigned_sub_ids    = [];
+    $assigned_subsub_ids = [];
+    foreach ($assigned_acs as $ac) {
+        if ($ac->comp_type === 'sub') {
+            $assigned_sub_ids[(int)$ac->subcompid] = true;
+        } else if ($ac->comp_type === 'subsub') {
+            $assigned_subsub_ids[(int)$ac->subcompid] = true;
+        }
+    }
+
+    // Load full sub-competency tree for this main competency (top-level + children).
+    $all_subs = $DB->get_records('local_skillgap_subcomp', ['compid' => $compid], 'name ASC');
+    $children_by_parent = [];
+    foreach ($all_subs as $s) {
+        if (!empty($s->parentsubid)) {
+            $children_by_parent[$s->parentsubid][] = $s;
+        }
+    }
+
+    // Helper: compute score/attempted/status for a given subcompid (works for
+    // both sub and sub-sub levels, since scoring is stored/derived the same way).
+    $compute_score = function(int $subid) use ($DB, $userid, $compid, $status_map) {
+        $attempted = false;
+        $pct       = 0;
+
+        $score_rec = $DB->get_record_sql(
+            "SELECT score, maxscore, status FROM {local_skillgap_score}
+              WHERE userid = :uid AND compid = :cid AND subcompid = :sid
+              ORDER BY id DESC LIMIT 1",
+            ['uid' => $userid, 'cid' => $compid, 'sid' => $subid]
+        );
+
+        if ($score_rec) {
+            $max = (!empty($score_rec->maxscore) && $score_rec->maxscore > 0)
+                   ? (float)$score_rec->maxscore : 5.0;
+            $pct = min(100, round(((float)$score_rec->score / $max) * 100));
+            $attempted = true;
+        } else {
+            $resp = $DB->get_record_sql(
+                "SELECT COUNT(*) AS total,
+                        SUM(CASE WHEN r.iscorrect = 1 THEN 1 ELSE 0 END) AS correct
+                   FROM {local_skillgap_response} r
+                   JOIN {local_skillgap_attempt} att ON att.id = r.attemptid
+                   JOIN {local_skillgap_question} q  ON q.id  = r.questionid
+                  WHERE att.userid = :uid
+                    AND q.compid   = :cid
+                    AND q.subcompid = :sid
+                    AND att.status = 'completed'",
+                ['uid' => $userid, 'cid' => $compid, 'sid' => $subid]
+            );
+            if ($resp && (int)$resp->total > 0) {
+                $pct = min(100, round(((int)$resp->correct / (int)$resp->total) * 100));
+                $attempted = true;
+            }
+        }
+
+        $class      = $pct >= 80 ? 'success' : ($pct >= 60 ? 'warning' : 'danger');
+        $status_key = $pct >= 80 ? 'competent' : ($pct >= 60 ? 'moderate' : 'needs_improvement');
+        $sm_local   = $attempted
+            ? ($status_map[$status_key] ?? ['label' => 'Not Attempted', 'class' => 'secondary'])
+            : ['label' => 'Not Attempted', 'class' => 'secondary'];
+
+        return [
+            'attempted'    => $attempted,
+            'score_pct'    => $attempted ? $pct : 0,
+            'score_class'  => $attempted ? $class : 'secondary',
+            'score_green'  => $attempted && ($pct >= 80),
+            'score_yellow' => $attempted && ($pct >= 60 && $pct < 80),
+            'score_red'    => $attempted && ($pct < 60),
+            'not_attempted'=> !$attempted,
+            'status_label' => $sm_local['label'],
+            'status_class' => $sm_local['class'],
+        ];
+    };
+
+    $sub_rows        = [];
+    $attempted_subs  = 0;   // counts every assigned item (sub + subsub) that was attempted
+    $total_assigned  = 0;   // counts every assigned item (sub + subsub) shown
+
+    foreach ($all_subs as $sub) {
+        if (!empty($sub->parentsubid)) {
+            continue; // children handled below, nested under their parent
+        }
+
+        $children = $children_by_parent[$sub->id] ?? [];
+        $assigned_children = array_values(array_filter($children,
+            fn($c) => isset($assigned_subsub_ids[$c->id])));
+
+        $sub_is_assigned = isset($assigned_sub_ids[$sub->id]);
+
+        // Skip this sub entirely if neither it nor any of its children are assigned.
+        if (!$sub_is_assigned && empty($assigned_children)) {
+            continue;
+        }
+
+        // Build sub-sub rows (only assigned ones).
+        $subsub_rows = [];
+        foreach ($assigned_children as $child) {
+            $child_data = $compute_score((int)$child->id);
+            if ($child_data['attempted']) {
+                $attempted_subs++;
+            }
+            $total_assigned++;
+            $subsub_rows[] = array_merge(['name' => $child->name], $child_data);
+        }
+
+        // Only compute/report the sub's own row if it is itself assigned.
+        if ($sub_is_assigned) {
+            $sub_data = $compute_score((int)$sub->id);
+            if ($sub_data['attempted']) {
+                $attempted_subs++;
+            }
+            $total_assigned++;
+        } else {
+            // Sub itself isn't assigned (only its children are) — show as a
+            // non-scored grouping row so the sub-subs have a parent to nest under.
+            $sub_data = [
+                'attempted'     => false,
+                'score_pct'     => 0,
+                'score_class'   => 'secondary',
+                'score_green'   => false,
+                'score_yellow'  => false,
+                'score_red'     => false,
+                'not_attempted' => true,
+                'status_label'  => 'Not Attempted',
+                'status_class'  => 'secondary',
+            ];
+        }
+
+        $sub_rows[] = array_merge(
+            ['name' => $sub->name],
+            $sub_data,
+            [
+                'is_assigned'  => $sub_is_assigned,
+                'has_subsubs'  => !empty($subsub_rows),
+                'subsub_rows'  => $subsub_rows,
+            ]
+        );
+    }
+
+    $sub_count      = $total_assigned; // assigned items only (subs + subsubs)
+    $completion_pct = $sub_count > 0 ? min(100, round(($attempted_subs / $sub_count) * 100)) : 0;
+    $initials       = strtoupper(substr($u->firstname, 0, 1) . substr($u->lastname, 0, 1));
+
+    return [
+        'compid'         => $compid,
+        'comp_name'      => $comp->name,
+        'userid'         => $userid,
+        'fullname'       => fullname($u),
+        'email'          => $u->email,
+        'initials'       => $initials,
+        'overall_pct'    => $overall_pct,
+        'overall_class'  => $overall_class,
+        'status_label'   => $sm['label'],
+        'status_class'   => $sm['class'],
+        'sub_count'      => $sub_count,
+        'completion_pct' => $completion_pct,
+        'sub_rows'       => $sub_rows,
+        'has_subs'       => !empty($sub_rows),
+        'wwwroot'        => $CFG->wwwroot,
+        'sesskey'        => sesskey(),
+    ];
+}
 
         // ─── ASSESSMENT COMPETENCY REPORT (Fix 7) ────────────────────────
 
@@ -2273,8 +2520,8 @@ class helper {
             // Get all latest scores for this competency.
             $sql = "SELECT s.userid, s.score, s.status
                       FROM {local_skillgap_score} s
-                      JOIN {user} u ON u.id = s.userid AND u.deleted = 0 AND u.suspended = 0
                      WHERE s.compid = :cid
+                       AND s.userid IN (SELECT id FROM {user} WHERE deleted = 0 AND suspended = 0)
                        AND s.timecreated = (
                            SELECT MAX(s2.timecreated) FROM {local_skillgap_score} s2
                             WHERE s2.userid = s.userid AND s2.compid = s.compid
@@ -2339,16 +2586,24 @@ class helper {
 
     // ─── HELPERS ─────────────────────────────────────────────────────
 
-    private static function get_dept_options(int $selected = 0): array {
-        global $DB;
-        $depts = $DB->get_records('local_skillgap_dept', null, 'name ASC', 'id,name');
-        $opts  = [['id' => '', 'name' => '-- Select Department --', 'selected' => !$selected]];
-        foreach ($depts as $d) {
-            $opts[] = ['id' => $d->id, 'name' => $d->name, 'selected' => ($d->id == $selected)];
+  private static function get_dept_options(int $selected = 0): array {
+    global $DB;
+    $depts = $DB->get_records('local_skillgap_dept', null, 'name ASC', 'id,name');
+    $opts  = [['id' => '', 'name' => '-- Select Department --', 'selected' => !$selected]];
+    foreach ($depts as $d) {
+        $has_users = $DB->record_exists_sql(
+            "SELECT 1 FROM {user} u
+              WHERE u.department COLLATE utf8mb4_general_ci = ? COLLATE utf8mb4_general_ci
+                AND u.deleted = 0 AND u.suspended = 0",
+            [$d->name]
+        );
+        if (!$has_users && $d->id != $selected) {
+            continue; // Skip stale departments with no active users, unless currently selected.
         }
-        return $opts;
+        $opts[] = ['id' => $d->id, 'name' => $d->name, 'selected' => ($d->id == $selected)];
     }
-
+    return $opts;
+}
     private static function get_desig_options(int $deptid, int $selected = 0): array {
         global $DB;
         $dept_name = $deptid ? ($DB->get_field('local_skillgap_dept', 'name', ['id' => $deptid]) ?: '') : '';
@@ -2360,28 +2615,50 @@ class helper {
         return \local_skillgap\local\designation_service::get_select_options($dept_name, $selected);
     }
 
-    private static function get_comp_options(int $deptid, int $desigid, int $selected = 0): array {
-        global $DB;
-        $where  = [];
-        $params = [];
-        if ($deptid) {
-            $where[]         = 'deptid = :deptid';
-            $params['deptid']= $deptid;
-        }
-        if ($desigid) {
-            $where[]          = 'desigid = :desigid';
-            $params['desigid']= $desigid;
-        }
-        $sql  = 'SELECT id, name FROM {local_skillgap_comp}';
-        if ($where) {
-            $sql .= ' WHERE ' . implode(' AND ', $where);
-        }
-        $sql .= ' ORDER BY name ASC';
-        $comps = $DB->get_records_sql($sql, $params);
-        $opts  = [['id' => '', 'name' => '-- All Competencies --', 'selected' => !$selected]];
-        foreach ($comps as $c) {
-            $opts[] = ['id' => $c->id, 'name' => $c->name, 'selected' => ($c->id == $selected)];
-        }
-        return $opts;
+ private static function get_comp_options(int $deptid, int $desigid, int $selected = 0): array {
+    global $DB;
+    $where  = [];
+    $params = [];
+    if ($deptid) {
+        $where[]         = 'deptid = :deptid';
+        $params['deptid']= $deptid;
     }
+    if ($desigid) {
+        $where[]          = 'desigid = :desigid';
+        $params['desigid']= $desigid;
+    }
+    $sql  = 'SELECT id, name FROM {local_skillgap_comp}';
+    if ($where) {
+        $sql .= ' WHERE ' . implode(' AND ', $where);
+    }
+    $sql .= ' ORDER BY name ASC';
+    $comps = $DB->get_records_sql($sql, $params);
+    $opts  = [['id' => '', 'name' => '-- All Competencies --', 'selected' => !$selected]];
+    foreach ($comps as $c) {
+        $opts[] = ['id' => $c->id, 'name' => $c->name, 'selected' => ($c->id == $selected)];
+    }
+    return $opts;
+}
+    /**
+ * Count total questions for an assessment — identical logic to assessments_data().
+ * Respects comp_type (main/sub/subsub) and subcompid so the number matches admin UI.
+ */
+private static function count_assessment_questions(int $assessmentid): int {
+    global $DB;
+    $acs     = $DB->get_records('local_skillgap_assess_comp', ['assessmentid' => $assessmentid]);
+    $total_q = 0;
+    foreach ($acs as $ac) {
+        $comp_type = (!empty($ac->comp_type) && $ac->comp_type !== '') ? $ac->comp_type : 'main';
+        $subcompid = (!empty($ac->subcompid) && (int)$ac->subcompid > 0) ? (int)$ac->subcompid : null;
+        if ($comp_type === 'main' || !$subcompid) {
+            $total_q += (int)$DB->count_records_select('local_skillgap_question',
+                'compid = :cid AND (subcompid IS NULL OR subcompid = 0)',
+                ['cid' => $ac->compid]);
+        } else {
+            $total_q += (int)$DB->count_records('local_skillgap_question',
+                ['compid' => $ac->compid, 'subcompid' => $subcompid]);
+        }
+    }
+    return $total_q;
+}
 }

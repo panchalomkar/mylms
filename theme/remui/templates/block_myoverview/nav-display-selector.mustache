@@ -35,13 +35,13 @@
 <ul class="nav nav-tabs" role="menu" data-show-active-item data-skip-active-class="true"
     aria-labelledby="displaydropdown">
     {{#layouts}}
-    <li class="nav-item btn-primary">
+    <li class="nav-item">
         <a class="nav-link" href="#" data-display-option="display" data-value="{{id}}" data-pref="{{id}}"
-            aria-label="{{arialabel}}" aria-controls="courses-view-{{uniqid}}" role="menuitem"
+            aria-label="{{arialabel}}" aria-controls="courses-view-{{uniqid}}" role="menuitem" title="{{arialabel}}"
             {{#active}}aria-current="true" {{/active}}>
-            <span class="{{edwicon}}" data-display-option="display" data-value="{{id}}" data-pref="{{id}}"
-            aria-label="{{arialabel}}" aria-controls="courses-view-{{uniqid}}" role="menuitem"
-            {{#active}}aria-current="true" {{/active}} title="{{id}}"></span>
+            <svg class="rc-i rc-dsp rc-dsp-card" viewBox="0 0 24 24" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+            <svg class="rc-i rc-dsp rc-dsp-list" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>
+            <svg class="rc-i rc-dsp rc-dsp-summary" viewBox="0 0 24 24" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/><path d="M14 4h7"/><path d="M14 9h7"/><path d="M14 15h7"/><path d="M14 20h7"/></svg>
         </a>
     </li>
     {{/layouts}}

@@ -26,6 +26,21 @@ namespace local_businessintelligence\local;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class source {
+    /**
+     * Plain display text for a stored name (course, session, learning path, competency, site...).
+     *
+     * Runs the Moodle multilang filters but never HTML-escapes: the AMD modules insert text with textContent and
+     * Mustache escapes its own variables, so an escaped "&amp;" would be shown literally. Entities that were stored
+     * in the database (e.g. "Q&amp;A") are decoded as well.
+     *
+     * @param mixed $text
+     * @return string
+     */
+    public static function plain($text): string {
+        $text = format_string((string)$text, true, ['escape' => false]);
+        return html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
     /** @var array */
     private static $tables = [];
     /** @var array */

@@ -367,6 +367,12 @@ function ilt_delete_instance($id) {
         return false;
     }
 
+    // Remove the attendance sessions linked to the sessions of this activity (kept when attendance was taken).
+    $attsessionids = $DB->get_fieldset_select('ilt_sessions', 'attsessionid', 'ilt = ? AND attsessionid > 0', [$ilt->id]);
+    if ($attsessionids) {
+        \mod_ilt\local\attendance_sync::remove($attsessionids);
+    }
+
     $result = true;
     $transaction = $DB->start_delegated_transaction();
     $DB->delete_records_select(
@@ -650,10 +656,48 @@ function ilt_get_ilt_menu() {
  *
  * @param object $session Record from ilt_sessions
  */
+/**
+ * QR based attendance of an ILT session: keep one session of the course Attendance activity (mod_attendance) in step
+ * with it - named like the session (or the activity), on the first session date, with QR self-marking. Turning the
+ * setting off removes that attendance session unless attendance was already taken.
+ *
+ * @param int $sessionid ilt_sessions id
+ * @param bool $qr QR based attendance setting of the session
+ * @return int linked attendance session id (0 = none)
+ */
+function ilt_sync_attendance(int $sessionid, bool $qr): int {
+    global $DB;
+    $session = $DB->get_record('ilt_sessions', ['id' => $sessionid]);
+    if (!$session) {
+        return 0;
+    }
+    $ilt = $DB->get_record('ilt', ['id' => $session->ilt], '*', MUST_EXIST);
+    $DB->set_field('ilt_sessions', 'qrattendance', $qr ? 1 : 0, ['id' => $sessionid]);
+    $dates = $DB->get_records('ilt_sessions_dates', ['sessionid' => $sessionid], 'timestart ASC', 'id, timestart, timefinish', 0, 1);
+    $first = reset($dates);
+    $slots = [];
+    if ($qr && $first && $session->datetimeknown) {
+        $slots['session'] = [(int)$first->timestart, max(0, (int)$first->timefinish - (int)$first->timestart)];
+    }
+    $name = trim((string)$session->sessionname) !== '' ? trim($session->sessionname) :
+        format_string($ilt->name, true, ['escape' => false]);
+    $map = $session->attsessionid ? ['session' => (int)$session->attsessionid] : [];
+    $map = \mod_ilt\local\attendance_sync::sync((int)$ilt->course, $name, $slots, $map, true);
+    $attsessionid = (int)($map['session'] ?? 0);
+    $DB->set_field('ilt_sessions', 'attsessionid', $attsessionid, ['id' => $sessionid]);
+    return $attsessionid;
+}
+
 function ilt_delete_session($session) {
     global $CFG, $DB;
 
     $ilt = $DB->get_record('ilt', array('id' => $session->ilt));
+
+    // Remove the linked attendance session (kept when attendance was already taken).
+    $attsessionid = (int)$DB->get_field('ilt_sessions', 'attsessionid', ['id' => $session->id]);
+    if ($attsessionid) {
+        \mod_ilt\local\attendance_sync::remove([$attsessionid]);
+    }
 
     // Cancel user signups (and notify users).
     $signedupusers = $DB->get_records_sql(

@@ -35,8 +35,10 @@ class sessionreport extends metrics {
     protected $stype = 'all';
     /** @var string all|internal|external */
     protected $tkind = 'all';
-    /** @var array|null guest trainer ids */
-    protected $guests = null;
+    /** @var array|null internal trainers (trainers::internal()) */
+    protected $internal = null;
+    /** @var array|null external trainer names of the Trainer Directory (id => name) */
+    protected $extnames = null;
 
     /**
      * Constructor.
@@ -58,33 +60,67 @@ class sessionreport extends metrics {
      * @return array
      */
     protected function toggle(array $sessions): array {
-        if ($this->tkind !== 'all') {
-            $ids = [];
-            foreach ($sessions as $s) {
-                foreach ($s['trainers'] as $t) {
-                    $ids[$t] = $t;
-                }
-            }
-            $this->guests = self::guest_trainers($ids) + ($this->guests ?? []);
-        }
         return array_values(array_filter($sessions, function($s) {
             if ($this->stype !== 'all' && $s['type'] !== $this->stype) {
                 return false;
             }
-            if ($this->tkind !== 'all') {
-                $external = false;
-                foreach ($s['trainers'] as $t) {
-                    if (isset($this->guests[$t])) {
-                        $external = true;
-                        break;
-                    }
-                }
-                if (($this->tkind === 'external') !== $external) {
-                    return false;
-                }
+            if ($this->tkind !== 'all' && $this->kind($s) !== $this->tkind) {
+                return false;
             }
             return true;
         }));
+    }
+
+    /**
+     * Trainer type of a session, same rule as the Trainer & Business Data page and the activity settings:
+     *  - external: an external trainer of the Trainer Directory is mapped (ILT / Zoom / Google Meet "External"), or a
+     *    trainer user who is not an internal trainer;
+     *  - internal: an internal trainer ("internal_trainer" profile field = yes, or Teacher / Non-editing teacher role);
+     *  - '' when no trainer is assigned (counted under "All" only).
+     *
+     * @param array $s session (sessions::fetch())
+     * @return string internal|external|''
+     */
+    public function kind(array $s): string {
+        if ($this->internal === null) {
+            $this->internal = trainers::internal();
+        }
+        if (!empty($s['exttrainers'])) {
+            return 'external';
+        }
+        $kind = '';
+        foreach ($s['trainers'] as $t) {
+            if (isset($this->internal[(int)$t])) {
+                $kind = 'internal';
+            } else {
+                return 'external';
+            }
+        }
+        return $kind;
+    }
+
+    /**
+     * Trainer names of a session: LMS users and external trainers of the Trainer Directory.
+     *
+     * @param array $x session
+     * @param array $tn user names (names())
+     * @return string
+     */
+    protected function trainerlabel(array $x, array $tn): string {
+        global $DB;
+        $names = array_map(function($t) use ($tn) {
+            return $tn[$t] ?? '';
+        }, $x['trainers']);
+        if (!empty($x['exttrainers'])) {
+            if ($this->extnames === null) {
+                $this->extnames = source::has_table('local_bi_ext_trainer') ?
+                    $DB->get_records_menu('local_bi_ext_trainer', null, '', 'id, fullname') : [];
+            }
+            foreach ($x['exttrainers'] as $e) {
+                $names[] = source::plain($this->extnames[(int)$e] ?? '');
+            }
+        }
+        return implode(', ', array_filter($names));
     }
 
     /**
@@ -354,9 +390,7 @@ class sessionreport extends metrics {
         return array_map(function($r) use ($tn) {
             return [
                 'name' => $this->title($r['x']),
-                'trainer' => implode(', ', array_filter(array_map(function($t) use ($tn) {
-                    return $tn[$t] ?? '';
-                }, $r['x']['trainers']))),
+                'trainer' => $this->trainerlabel($r['x'], $tn),
                 'enrolled' => $r['enrolled'],
                 'present' => $r['present'],
             ];
@@ -415,9 +449,7 @@ class sessionreport extends metrics {
             }
             $out[] = [
                 'name' => $this->title($x),
-                'trainer' => implode(', ', array_filter(array_map(function($t) use ($tn) {
-                    return $tn[$t] ?? '';
-                }, $x['trainers']))),
+                'trainer' => $this->trainerlabel($x, $tn),
                 'attendance' => $astatus,
                 'attendancelabel' => $s('ts_att_' . $astatus),
                 'session' => $sstatus,

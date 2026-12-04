@@ -28,12 +28,14 @@ function(Ajax, Str, Charts, Filters) {
     var root, report, state, path = [], level = null, overview = null, token = 0, str = {}, icons = {};
     var view = {sort: null, dir: -1, q: '', page: 1, per: 10, f: {}, chip: ''};
     var lastFocus = null;
+    var popStack = [], popCurrent = null;
     // Chart picker selections (chart title => {key: true}); kept while the filters change.
     var picks = {};
 
     var STRINGS = ['chart_alarming', 'chart_moderate', 'chart_ontarget', 'nodata', 'value', 'users', 'outof5', 'norating',
         'loaderror', 'notset', 'lp_orgoverview', 'an_level', 'lp_showing', 'lp_lastrefreshed', 'an_all', 'an_sortby',
-        'an_allfilter', 'an_pick_btn', 'an_pick_all', 'an_pick_top', 'an_pick_clear', 'an_pick_nomatch', 'an_pick_none'];
+        'an_allfilter', 'an_pick_btn', 'an_pick_all', 'an_pick_top', 'an_pick_clear', 'an_pick_nomatch', 'an_pick_none',
+        'an_popback'];
 
     // ------------------------------------------------------------------------------------------------------------
     // Helpers.
@@ -53,7 +55,7 @@ function(Ajax, Str, Charts, Filters) {
             e.className = cls;
         }
         if (text !== undefined && text !== null) {
-            e.textContent = text;
+            e.textContent = Filters.plain(text);
         }
         return e;
     }
@@ -67,10 +69,10 @@ function(Ajax, Str, Charts, Filters) {
      */
     function fmtstr(s, a) {
         if (typeof a !== 'object') {
-            return String(s).replace('{$a}', a);
+            return String(s).replace('{$a}', Filters.plain(a));
         }
         return String(s).replace(/\{\$a->(\w+)\}/g, function(m, k) {
-            return a[k];
+            return Filters.plain(a[k]);
         });
     }
 
@@ -313,7 +315,7 @@ function(Ajax, Str, Charts, Filters) {
             cb.checked = !!sel[r.key];
             lab.appendChild(cb);
             lab.appendChild(el('span', 'lbi-an-pick-name', r.label));
-            lab.title = r.label;
+            lab.title = Filters.plain(r.label);
             cb.addEventListener('change', function() {
                 if (cb.checked) {
                     sel[r.key] = true;
@@ -468,6 +470,19 @@ function(Ajax, Str, Charts, Filters) {
             return String(cell);
         }
         var n;
+        if (cell.pop) {
+            n = el('button', 'lbi-lp-countlink lbi-an-poplink' + (cell.arrow ? ' has-arrow' : ''), cell.t);
+            n.type = 'button';
+            if (cell.arrow) {
+                var ar = el('span', 'lbi-an-poparrow');
+                ar.innerHTML = icons.next || '';
+                n.appendChild(ar);
+            }
+            n.addEventListener('click', function() {
+                popup(cell.pop, {key: cell.key, name: cell.name || cell.t}, 'push');
+            });
+            return n;
+        }
         if (cell.badge) {
             n = el('span', 'lbi-badge-status is-' + cell.badge, cell.t);
         } else if (cell.audio) {
@@ -613,7 +628,7 @@ function(Ajax, Str, Charts, Filters) {
             if (!card) {
                 return;
             }
-            card.querySelector('[data-field="value"]').textContent = k.display;
+            card.querySelector('[data-field="value"]').textContent = Filters.plain(k.display);
             var t = card.querySelector('[data-field="trend"]');
             t.className = 'lbi-trend';
             t.innerHTML = '';
@@ -895,7 +910,7 @@ function(Ajax, Str, Charts, Filters) {
     function table() {
         var t = level.table;
         var cols = t.columns;
-        root.querySelector('[data-region="tabletitle"]').textContent = t.title;
+        root.querySelector('[data-region="tabletitle"]').textContent = Filters.plain(t.title);
         root.querySelector('[data-region="tabletip"]').textContent = t.info || '';
         var sub = root.querySelector('[data-region="tablesub"]');
         sub.hidden = !t.subtitle;
@@ -917,7 +932,7 @@ function(Ajax, Str, Charts, Filters) {
                 th0.colSpan = span;
                 if (b && bands[b]) {
                     th0.innerHTML = '<span class="lbi-an-bandmark">' + (bands[b].mark || '') + '</span>';
-                    th0.appendChild(document.createTextNode(bands[b].label));
+                    th0.appendChild(document.createTextNode(Filters.plain(bands[b].label)));
                 }
                 br.appendChild(th0);
                 i += span;
@@ -932,7 +947,7 @@ function(Ajax, Str, Charts, Filters) {
             var th = el('th', cls);
             th.scope = 'col';
             if (c.type === 'action') {
-                th.textContent = c.label;
+                th.textContent = Filters.plain(c.label);
             } else {
                 var b = el('button', 'lbi-lp-sortbtn');
                 b.type = 'button';
@@ -989,7 +1004,7 @@ function(Ajax, Str, Charts, Filters) {
                         }
                     });
                     td.appendChild(b);
-                } else if (c.link) {
+                } else if (c.link && !(c.nolinkzero && !r[c.k])) {
                     var a = el('button', 'lbi-lp-countlink', num(r[c.k]));
                     a.type = 'button';
                     a.addEventListener('click', function() {
@@ -1201,13 +1216,13 @@ function(Ajax, Str, Charts, Filters) {
         (p.lines || []).forEach(function(l) {
             var line = el('p', 'lbi-profile-meta');
             if (typeof l === 'object') {
-                line.appendChild(document.createTextNode(l.label + ' '));
+                line.appendChild(document.createTextNode(Filters.plain(l.label) + ' '));
                 line.appendChild(el('b', '', l.value));
                 if (l.after) {
-                    line.appendChild(document.createTextNode(' ' + l.after));
+                    line.appendChild(document.createTextNode(' ' + Filters.plain(l.after)));
                 }
             } else {
-                line.textContent = l;
+                line.textContent = Filters.plain(l);
             }
             who.appendChild(line);
         });
@@ -1239,7 +1254,7 @@ function(Ajax, Str, Charts, Filters) {
             if (s.mark) {
                 h.appendChild(el('span', 'lbi-an-bandmark', s.mark));
             }
-            h.appendChild(document.createTextNode(s.title));
+            h.appendChild(document.createTextNode(Filters.plain(s.title)));
             box.appendChild(h);
         }
         if (s.lead) {
@@ -1278,10 +1293,28 @@ function(Ajax, Str, Charts, Filters) {
      * @param {String} id
      * @param {Object} r row
      */
-    function popup(id, r) {
+    function popup(id, r, mode) {
+        if (mode === 'push' && popCurrent) {
+            popStack.push(popCurrent);
+        } else if (mode !== 'back') {
+            popStack = [];
+        }
+        popCurrent = {id: id, r: r};
         var content = el('div');
         var head = el('div', 'lbi-modal-head lbi-modal-head-col');
         var title = el('h3', 'lbi-modal-title', r.name || '');
+        var back = null;
+        if (popStack.length) {
+            back = el('button', 'lbi-lp-back lbi-an-popback');
+            back.type = 'button';
+            back.innerHTML = icons.back || '';
+            back.appendChild(el('span', '', str.an_popback));
+            back.addEventListener('click', function() {
+                var prev = popStack.pop();
+                popup(prev.id, prev.r, 'back');
+            });
+            head.appendChild(back);
+        }
         head.appendChild(title);
         content.appendChild(head);
         var holder = el('div');
@@ -1290,12 +1323,15 @@ function(Ajax, Str, Charts, Filters) {
         openModal(content, 'lg');
         call('popup', {popup: id, key: String(r.key)}).then(function(d) {
             var p = d.popup;
-            title.textContent = p.title;
+            title.textContent = Filters.plain(p.title);
             if (p.info) {
                 var row = el('div', 'lbi-modal-head');
                 row.appendChild(title);
                 row.appendChild(info(p.info, true));
                 head.innerHTML = '';
+                if (back) {
+                    head.appendChild(back);
+                }
                 head.appendChild(row);
             }
             if (p.desc) {
@@ -1313,7 +1349,7 @@ function(Ajax, Str, Charts, Filters) {
                 holder.appendChild(section(s));
             });
             if (p.table) {
-                holder.appendChild(section({table: p.table, chips: p.chips}));
+                holder.appendChild(section({table: p.table, chips: p.chips, note: p.note}));
             }
             return null;
         }).catch(function(e) {

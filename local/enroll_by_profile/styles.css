@@ -554,7 +554,7 @@ a.rule-toggle-switch.is-off {
   box-shadow: 0 0 0 3px rgba(236, 151, 5, .3);
 }
 
-#page-local-enroll_by_profile-index .lastcol { display: none !important; }
+.path-local-enroll_by_profile .lastcol { display: none !important; }
 
 #rules_table .pagination {
   justify-content: center;

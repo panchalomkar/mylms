@@ -45,95 +45,99 @@
 }}
 
 {{#displaygroupingselector}}
-<ul class="nav fourmenu nav-tabs col-md-8 p-0" role="menu" data-show-active-item data-skip-active-class="true" data-active-item-text
+<div class="rc-toolbar">
+<div class="rc-left">
+<ul class="nav rc-seg" role="menu" data-show-active-item data-skip-active-class="true" data-active-item-text
     aria-labelledby="groupingdropdown">
     {{#displaygroupingallincludinghidden}}
-    <li class="nav-item btn-primary">
-        <a class="nav-link" href="#" data-filter="grouping" data-value="allincludinghidden"
-            data-pref="allincludinghidden"
-            aria-label="{{#str}} aria:allcoursesincludinghidden, block_myoverview {{/str}}"
-            aria-controls="courses-view-{{uniqid}}" role="menuitem" {{#allincludinghidden}}aria-current="true"
-            {{/allincludinghidden}} title="{{#str}} allincludinghidden, block_myoverview {{/str}}">
-            {{#str}} allincludinghidden, block_myoverview {{/str}}
+    <li class="nav-item">
+        <a class="nav-link" href="#" data-filter="grouping" data-value="allincludinghidden" data-pref="allincludinghidden"
+            aria-label="{{#str}} aria:allcoursesincludinghidden, block_myoverview {{/str}}" aria-controls="courses-view-{{uniqid}}"
+            role="menuitem" {{#allincludinghidden}}aria-current="true" {{/allincludinghidden}}title="{{#str}} allincludinghidden, block_myoverview {{/str}}">
+            <svg class="rc-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg><span>{{#str}} allincludinghidden, block_myoverview {{/str}}</span>
         </a>
     </li>
     {{/displaygroupingallincludinghidden}}
     {{#displaygroupingall}}
-    <li class="nav-item btn-primary" >
+    <li class="nav-item">
         <a class="nav-link" href="#" data-filter="grouping" data-value="all" data-pref="all"
             aria-label="{{#str}} aria:allcourses, block_myoverview {{/str}}" aria-controls="courses-view-{{uniqid}}"
-            role="menuitem" {{#all}}aria-current="true" {{/all}} title="{{#str}} all, block_myoverview {{/str}}">
-            {{#str}} all, block_myoverview {{/str}}
+            role="menuitem" {{#all}}aria-current="true" {{/all}}title="{{#str}} all, block_myoverview {{/str}}">
+            <svg class="rc-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg><span>{{#str}} all, block_myoverview {{/str}}</span>
         </a>
     </li>
     {{/displaygroupingall}}
     {{#displaygroupinginprogress}}
-    <li class="nav-item btn-primary">
+    <li class="nav-item">
         <a class="nav-link" href="#" data-filter="grouping" data-value="inprogress" data-pref="inprogress"
             aria-label="{{#str}} aria:inprogress, block_myoverview {{/str}}" aria-controls="courses-view-{{uniqid}}"
-            role="menuitem" {{#inprogress}}aria-current="true" {{/inprogress}} title="{{#str}} inprogress, block_myoverview {{/str}}">
-            {{#str}} inprogress, block_myoverview {{/str}}
+            role="menuitem" {{#inprogress}}aria-current="true" {{/inprogress}}title="{{#str}} inprogress, block_myoverview {{/str}}">
+            <svg class="rc-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><span>{{#str}} inprogress, block_myoverview {{/str}}</span>
         </a>
     </li>
     {{/displaygroupinginprogress}}
     {{#displaygroupingfuture}}
-    <li class="nav-item btn-primary">
+    <li class="nav-item">
         <a class="nav-link" href="#" data-filter="grouping" data-value="future" data-pref="future"
             aria-label="{{#str}} aria:future, block_myoverview {{/str}}" aria-controls="courses-view-{{uniqid}}"
-            role="menuitem" {{#future}}aria-current="true" {{/future}} title="{{#str}} future, block_myoverview {{/str}}">
-            {{#str}} future, block_myoverview {{/str}}
+            role="menuitem" {{#future}}aria-current="true" {{/future}}title="{{#str}} future, block_myoverview {{/str}}">
+            <svg class="rc-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><path d="M17.5 17.5 16 16.3V14"/><circle cx="16" cy="16" r="6"/></svg><span>{{#str}} future, block_myoverview {{/str}}</span>
         </a>
     </li>
     {{/displaygroupingfuture}}
     {{#displaygroupingpast}}
-    <li class="nav-item btn-primary">
+    <li class="nav-item">
         <a class="nav-link" href="#" data-filter="grouping" data-value="past" data-pref="past"
             aria-label="{{#str}} aria:past, block_myoverview {{/str}}" aria-controls="courses-view-{{uniqid}}"
-            role="menuitem" {{#past}}aria-current="true" {{/past}} title="{{#str}} past, block_myoverview {{/str}}">
-            {{#str}} past, block_myoverview {{/str}}
+            role="menuitem" {{#past}}aria-current="true" {{/past}}title="{{#str}} past, block_myoverview {{/str}}">
+            <svg class="rc-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2"/></svg><span>{{#str}} past, block_myoverview {{/str}}</span>
         </a>
     </li>
     {{/displaygroupingpast}}
     {{#displaygroupingcustomfield}}
     {{#customfieldvalues}}
-    <li class="nav-item btn-primary">
+    <li class="nav-item">
         <a class="nav-link" href="#" data-filter="grouping" data-value="customfield" data-pref="customfield"
             data-customfieldvalue="{{value}}" aria-label="{{#str}}aria:customfield, block_myoverview, {{name}}{{/str}}"
-            aria-controls="courses-view-{{uniqid}}" role="menuitem" {{#active}}aria-current="true" {{/active}} title="{{name}}">
-            {{name}}
+            aria-controls="courses-view-{{uniqid}}" role="menuitem" {{#active}}aria-current="true" {{/active}}title="{{name}}">
+            <svg class="rc-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2H2v10l9.3 9.3a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4Z"/><circle cx="7" cy="7" r="1.5"/></svg><span>{{name}}</span>
         </a>
     </li>
     {{/customfieldvalues}}
     {{/displaygroupingcustomfield}}
     {{#displaygroupingfavourites}}
-    <li class="nav-item btn-primary">
+    <li class="nav-item">
         <a class="nav-link" href="#" data-filter="grouping" data-value="favourites" data-pref="favourites"
             aria-label="{{#str}} aria:favourites, block_myoverview {{/str}}" aria-controls="courses-view-{{uniqid}}"
-            role="menuitem" {{#favourites}}aria-current="true" {{/favourites}} title="{{#str}} favourites, block_myoverview {{/str}}">
-            {{#str}} favourites, block_myoverview {{/str}}
+            role="menuitem" {{#favourites}}aria-current="true" {{/favourites}}title="{{#str}} favourites, block_myoverview {{/str}}">
+            <svg class="rc-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg><span>{{#str}} favourites, block_myoverview {{/str}}</span>
         </a>
-        {{/displaygroupingfavourites}}
-        {{#displaygroupinghidden}}
+    </li>
+    {{/displaygroupingfavourites}}
+    {{#displaygroupinghidden}}
     <li class="nav-item d-none">
         <a class="nav-link" href="#" data-filter="grouping" data-value="hidden" data-pref="hidden"
             aria-label="{{#str}} aria:hiddencourses, block_myoverview {{/str}}" aria-controls="courses-view-{{uniqid}}"
-            role="menuitem" {{#hidden}}aria-current="true" {{/hidden}} title="{{#str}} hiddencourses, block_myoverview {{/str}}">
+            role="menuitem" {{#hidden}}aria-current="true" {{/hidden}}title="{{#str}} hiddencourses, block_myoverview {{/str}}">
             {{#str}} hiddencourses, block_myoverview {{/str}}
         </a>
     </li>
-     
     {{/displaygroupinghidden}}
 </ul>
- <div class="d-flex col-md-4 justify-content-between align-items-center all-filter-wrapper">
-            <div class="d-flex nav-search-sort-selector align-self-start">
-                    {{> block_myoverview/nav-sort-selector }}
-            </div>
-            <div class="nav-display-selector">
-                    {{#displaydropdown}}
-                    {{> block_myoverview/nav-display-selector }}
-                    {{/displaydropdown}}
-                </div>
-        </div>
-               
-      
+<button type="button" class="rc-reco-btn" data-action="rc-recommended" aria-pressed="false"
+    aria-controls="block-myoverview-{{uniqid}}">
+    <svg class="rc-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/></svg><span>{{#str}} recommended, block_myoverview {{/str}}</span>
+</button>
+</div>
+<div class="rc-right">
+    <div class="nav-search-sort-selector-sort">
+        {{> block_myoverview/nav-sort-selector }}
+    </div>
+    <div class="nav-display-selector">
+        {{#displaydropdown}}
+        {{> block_myoverview/nav-display-selector }}
+        {{/displaydropdown}}
+    </div>
+</div>
+</div>
 {{/displaygroupingselector}}

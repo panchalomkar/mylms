@@ -103,7 +103,7 @@ abstract class analysis extends metrics {
      * @return string
      */
     protected static function txt($text): string {
-        return format_string((string)$text, true, ['escape' => false]);
+        return source::plain($text);
     }
 
     /**
@@ -274,7 +274,7 @@ abstract class analysis extends metrics {
     protected static function zonechart(string $title, string $info, array $rows, string $pctlabel, array $opts = []): array {
         return ['type' => 'chart', 'title' => $title, 'info' => $info, 'chart' => 'bullet',
             'height' => max(190, count($rows) * 50 + 112), 'data' => ['rows' => $rows],
-            'opts' => ['low' => 40, 'goal' => 70, 'pctlabel' => $pctlabel] + $opts];
+            'opts' => $opts + ['low' => 40, 'goal' => 70, 'pctlabel' => $pctlabel]];
     }
 
     /**

@@ -1,25 +1,177 @@
-{{!
-  @template local_skillgap/take_assessment
-  Assessment-taking page. Questions grouped by competency.
-  Each answer radio saves via AJAX (skillgap.js save_response).
-  Submit button POSTs to page controller which calls compute_scores().
-}}
+
+<style>
+  .local-skillgap{
+    --sg-navy-1:#0A1F3D;
+    --sg-navy-2:#123A63;
+    --sg-orange:#F5A623;
+    --sg-orange-light:#FDF1DC;
+    --sg-blue:#003152;
+    --sg-blue-light:#EAF0FE;
+    --sg-green:#1E9E58;
+    --sg-gray-bg:#F5F7FA;
+    --sg-border:#E7EBF1;
+    --sg-text-muted:#8A93A3;
+    --sg-text-dark:#1B2A41;
+    font-family:inherit;
+    color:var(--sg-text-dark);
+  }
+ 
+ 
+  .local-skillgap *{box-sizing:border-box;}
+
+  .sg-breadcrumb{font-size:13px;margin-bottom:14px;}
+  .sg-breadcrumb a{color:var(--sg-blue);text-decoration:none;font-weight:600;}
+  .sg-breadcrumb .sep{color:var(--sg-text-muted);margin:0 6px;}
+  .sg-breadcrumb .current{color:var(--sg-text-muted);}
+
+  /* ── Header ── */
+  .sg-header-card{
+    background:linear-gradient(135deg,var(--sg-navy-1) 0%,var(--sg-navy-2) 100%);
+    border:none;border-radius:16px;overflow:hidden;
+  }
+  .sg-header-card .card-body{padding:22px 26px 18px;}
+  .sg-qcount-pill{
+    display:inline-block;background:rgba(255,255,255,.14);color:#fff;
+    font-size:12px;font-weight:600;border-radius:20px;padding:4px 12px;margin-bottom:10px;
+  }
+  .sg-header-card h4{font-weight:800;font-size:24px;}
+  .sg-header-sub{color:rgba(255,255,255,.65);font-size:13.5px;}
+  .sg-timer-pill{
+    background:rgba(255,255,255,.14);color:#fff;border-radius:10px;
+    padding:8px 16px;font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px;
+  }
+  .sg-header-progress-track{background:rgba(255,255,255,.18);border-radius:10px;height:6px;margin-top:16px;overflow:hidden;}
+  .sg-header-progress-fill{height:100%;background:var(--sg-orange);border-radius:10px;width:0%;transition:width .25s;}
+  .sg-header-progress-labels{display:flex;justify-content:space-between;color:rgba(255,255,255,.6);font-size:12px;margin-top:6px;}
+
+  /* ── Layout ── */
+  .sg-assess-layout{display:flex;gap:20px;align-items:flex-start;margin-top:18px;}
+  .sg-main-col{flex:1 1 auto;min-width:0;}
+  .sg-side-col{width:260px;flex-shrink:0;}
+  @media (max-width:900px){ .sg-assess-layout{flex-direction:column;} .sg-side-col{width:100%;} }
+
+  /* ── Question navigator ── */
+  .sg-nav-card{background:#fff;border:1px solid var(--sg-border);border-radius:14px;overflow:hidden;position:sticky;top:16px;}
+  .sg-nav-header{
+    background:linear-gradient(135deg,var(--sg-navy-1) 0%,var(--sg-navy-2) 100%);
+    color:#fff;padding:14px 18px;font-weight:700;font-size:14.5px;
+  }
+  .sg-nav-body{padding:16px 18px;}
+  .sg-nav-grid{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+  .sg-nav-dot{
+    width:34px;height:34px;border-radius:50%;border:1px solid var(--sg-border);background:#fff;
+    color:var(--sg-text-dark);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+  }
+  .sg-nav-dot.current{background:var(--sg-blue);border-color:var(--sg-blue);color:#fff;}
+  .sg-nav-dot.answered:not(.current){background:var(--sg-blue-light);border-color:var(--sg-blue-light);color:var(--sg-blue);}
+  .sg-nav-dot.flagged:not(.current){border-color:var(--sg-orange);color:var(--sg-orange);}
+  .sg-nav-stats{font-size:13px;margin-bottom:14px;}
+  .sg-nav-stats div{display:flex;justify-content:space-between;padding:3px 0;color:var(--sg-text-muted);}
+  .sg-nav-stats span.val{color:var(--sg-text-dark);font-weight:700;}
+  .sg-nav-submit-btn{
+    width:100%;background:var(--sg-blue);color:#fff;border:none;border-radius:10px;
+    padding:11px;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;gap:8px;
+  }
+  .sg-nav-submit-btn:hover{background:#2559c9;color:#fff;}
+  .sg-save-exit{display:block;text-align:center;margin-top:10px;font-size:13px;color:var(--sg-text-muted);text-decoration:none;}
+  .sg-save-exit:hover{color:var(--sg-text-dark);text-decoration:underline;}
+
+  /* ── Adaptive badge ── */
+  .sg-adaptive-badge{
+    display:inline-block;background:var(--sg-orange-light);color:#8a5a00;border-radius:20px;
+    font-size:12px;font-weight:600;padding:4px 12px;margin-top:6px;
+  }
+
+  /* ── Competency section (kept as wrapper, hidden chrome) ── */
+  .sg-comp-block{margin:0;}
+  .sg-comp-block .sg-comp-heading{display:none;} /* competency group header replaced by per-question tags to match single-question layout */
+
+  /* ── Question card ── */
+  .sg-question-block{
+    background:#fff;border:1px solid var(--sg-border);border-radius:14px;
+    padding:22px 24px;margin-bottom:0;display:none;
+  }
+  .sg-question-block.sg-q-active{display:block;}
+  .sg-q-topbar{
+    background:linear-gradient(135deg,var(--sg-navy-1) 0%,var(--sg-navy-2) 100%);
+    color:#fff;border-radius:14px 14px 0 0;margin:-22px -24px 18px;padding:14px 22px;
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  .sg-q-topbar-title{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;}
+  .sg-q-icon-circle{
+    width:28px;height:28px;border-radius:50%;background:var(--sg-orange);
+    display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;
+  }
+  .sg-flag-btn{
+    background:#fff;border:1px solid var(--sg-border);border-radius:20px;
+    padding:6px 14px;font-size:12.5px;font-weight:600;color:var(--sg-text-dark);
+    display:inline-flex;align-items:center;gap:6px;cursor:pointer;
+  }
+  .sg-flag-btn.flagged{border-color:var(--sg-orange);color:var(--sg-orange);background:var(--sg-orange-light);}
+
+  .sg-badge-pill{
+    display:inline-block;border-radius:20px;font-size:11.5px;font-weight:600;
+    padding:4px 11px;margin:2px 6px 2px 0;
+  }
+  .sg-badge-blue{background:var(--sg-blue-light);color:var(--sg-blue);}
+  .sg-badge-gray{background:#EEF1F5;color:var(--sg-text-muted);}
+
+  .sg-q-text{font-size:15.5px;font-weight:600;color:var(--sg-text-dark);margin:14px 0 18px;}
+
+  .sg-option-label{
+    border:1.5px solid var(--sg-border);border-radius:12px;padding:14px 16px;
+    margin-bottom:10px;cursor:pointer;transition:border-color .15s,background .15s;
+  }
+  .sg-option-label:hover{border-color:var(--sg-blue);}
+  .sg-option-label.sg-selected{border-color:var(--sg-blue);background:var(--sg-blue-light);}
+  .sg-opt-letter{
+    width:26px;height:26px;border-radius:50%;border:1.5px solid var(--sg-border);
+    display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;
+    color:var(--sg-text-muted);flex-shrink:0;margin-right:12px;
+  }
+  .sg-option-label.sg-selected .sg-opt-letter{border-color:var(--sg-blue);color:var(--sg-blue);background:#fff;}
+
+  .sg-q-footer{display:flex;justify-content:space-between;align-items:center;margin-top:18px;padding-top:16px;border-top:1px solid var(--sg-border);}
+  .sg-btn-prev{
+    background:#fff;border:1px solid var(--sg-border);border-radius:20px;
+    padding:8px 18px;font-weight:600;font-size:13.5px;color:var(--sg-text-dark);
+  }
+  .sg-btn-prev:disabled{opacity:.45;cursor:not-allowed;}
+  .sg-btn-next{
+    background:var(--sg-blue);border:none;border-radius:20px;color:#fff;
+    padding:8px 18px;font-weight:600;font-size:13.5px;
+  }
+  .sg-btn-next:hover{background:#2559c9;color:#fff;}
+</style>
+
 <div class="local-skillgap">
 
-  <div class="card mb-3 bg-primary text-white">
-    <div class="card-body py-3 d-flex align-items-center justify-content-between flex-wrap">
-      <div>
-        <h4 class="mb-1 text-white">{{assessment_title}}</h4>
-        {{#is_adaptive}}
-        <span class="badge badge-warning"><i class="fa fa-magic mr-1"></i>Adaptive mode — weak competencies only</span>
-        {{/is_adaptive}}
-      </div>
-      <div class="text-white-50 small">{{total_q}} questions total</div>
-    </div>
+  <div class="sg-breadcrumb d-none">
+    <a href="{{{wwwroot}}}/local/skillgap/user/dashboard.php">Skill Gap Analysis</a>
+    <span class="sep">/</span>
+    <span class="current">{{assessment_title}}</span>
   </div>
 
-  <div class="progress mb-4" style="height:8px;">
-    <div class="progress-bar bg-warning" id="sg-progress-bar" style="width:0%;transition:width .3s;"></div>
+  <div class="card sg-header-card mb-3">
+    <div class="card-body">
+      <div class="d-flex align-items-start justify-content-between flex-wrap" style="gap:12px;">
+        <div>
+          <span class="sg-qcount-pill">{{total_q}} questions total</span>
+          <h4 class="mb-1 text-white">{{assessment_title}}</h4>
+          {{#assessment_subtitle}}<div class="sg-header-sub">{{assessment_subtitle}}</div>{{/assessment_subtitle}}
+          {{#is_adaptive}}
+          <div><span class="sg-adaptive-badge"><i class="fa fa-magic mr-1"></i>Adaptive mode — weak competencies only</span></div>
+          {{/is_adaptive}}
+        </div>
+        <div class="sg-timer-pill"><i class="fa fa-clock-o"></i><span id="sg-elapsed-timer">00:00</span></div>
+      </div>
+      <div class="sg-header-progress-track"><div class="sg-header-progress-fill" id="sg-progress-bar"></div></div>
+      <div class="sg-header-progress-labels">
+        <span id="sg-answered-of-total">0 of {{total_q}} answered</span>
+        <span id="sg-progress-pct">0%</span>
+      </div>
+    </div>
   </div>
 
   <form method="post" action="{{{wwwroot}}}/local/skillgap/user/assessment.php?id={{assessmentid}}" id="sg-take-assessment-form">
@@ -27,66 +179,222 @@
     <input type="hidden" name="attemptid" value="{{attemptid}}">
     <input type="hidden" name="sesskey"   value="{{sesskey}}">
 
-    {{#comp_blocks}}
-    <div class="card mb-4">
-      <div class="card-header" style="background:#033252;color:#fff;">
-        <div class="d-flex align-items-center justify-content-between flex-wrap">
-          <h5 class="mb-0 text-white">
-            <i class="fa fa-star mr-2" style="color:#eb980d;"></i>{{compname}}
-          </h5>
-          <span class="badge badge-light text-dark small">
+    <div class="sg-assess-layout">
+      <div class="sg-main-col">
+
+        {{#comp_blocks}}
+        <div class="sg-comp-block">
+          <div class="sg-comp-heading">
+            <i class="fa fa-star mr-2" style="color:var(--sg-orange);"></i>{{compname}}
             {{#is_sub_level}}<i class="fa fa-sitemap mr-1"></i>{{comp_type_label}}{{/is_sub_level}}
-            {{^is_sub_level}}<i class="fa fa-circle mr-1" style="color:#eb980d;"></i>Main Competency{{/is_sub_level}}
-          </span>
-        </div>
-      </div>
-      <div class="card-body">
-        {{#questions}}
-        <div class="mb-4 pb-3 border-bottom sg-question-block" id="sg-q-{{id}}">
-          {{! Competency metadata tag per question }}
-          <div class="mb-2">
-            <span class="badge badge-light border small mr-1" style="color:#033252;">
-              <i class="fa fa-tag mr-1"></i>{{comp_name}}
-            </span>
-            {{#has_comp_type}}<span class="badge badge-light border small" style="color:#6c757d;">{{comp_type}}</span>{{/has_comp_type}}
+            {{^is_sub_level}}<i class="fa fa-circle mr-1" style="color:var(--sg-orange);"></i>Main Competency{{/is_sub_level}}
           </div>
-          <p class="font-weight-medium mb-3">
-            <span class="badge badge-secondary mr-2">Q</span>{{text}}
-          </p>
-          <div class="sg-options">
-            {{#options}}
+
+          {{#questions}}
+          <div class="sg-question-block" id="sg-q-{{id}}" data-questionid="{{questionid}}">
+            <div class="sg-q-topbar">
+              <div class="sg-q-topbar-title">
+                <span class="sg-q-icon-circle"><i class="fa fa-clone"></i></span>
+                <span class="sg-q-position-label">Question</span>
+              </div>
+              <button type="button" class="sg-flag-btn sg-flag-toggle">
+                <i class="fa fa-flag-o"></i>Flag for review
+              </button>
+            </div>
+
             <div class="mb-2">
-              <label class="d-flex align-items-start p-3 border rounded sg-option-label" style="cursor:pointer;" for="opt-{{id}}">
+              <span class="sg-badge-pill sg-badge-blue"><i class="fa fa-tag mr-1"></i>{{comp_name}}</span>
+              {{#has_comp_type}}<span class="sg-badge-pill sg-badge-gray">{{comp_type}}</span>{{/has_comp_type}}
+            </div>
+
+            <p class="sg-q-text">{{text}}</p>
+
+            <div class="sg-options">
+              {{#options}}
+              <label class="d-flex align-items-center sg-option-label" for="opt-{{id}}">
                 <input type="radio"
                        id="opt-{{id}}"
                        name="sg_q{{questionid}}"
                        value="{{id}}"
-                       class="sg-answer-radio mr-3 mt-1"
+                       class="sg-answer-radio d-none"
                        data-attemptid="{{attemptid}}"
-                       data-questionid="{{questionid}}"
-                       style="flex-shrink:0;">
-                <span><strong class="mr-2">{{letter}}.</strong>{{text}}</span>
+                       data-questionid="{{questionid}}">
+                <span class="sg-opt-letter">{{letter}}</span>
+                <span>{{text}}</span>
               </label>
+              {{/options}}
             </div>
-            {{/options}}
+
+            <div class="sg-q-footer">
+              <button type="button" class="sg-btn-prev sg-nav-prev"><i class="fa fa-arrow-left mr-1"></i>Previous</button>
+              <button type="button" class="sg-btn-next sg-nav-next">Next<i class="fa fa-arrow-right ml-1"></i></button>
+            </div>
           </div>
+          {{/questions}}
         </div>
-        {{/questions}}
+        {{/comp_blocks}}
+
+        {{^comp_blocks}}
+        <div class="alert alert-warning">
+          <i class="fa fa-info-circle mr-2"></i>No questions found for this assessment. Please contact your administrator.
+        </div>
+        {{/comp_blocks}}
+
       </div>
+
+           {{#has_comp_blocks}}{{! render side nav ONCE, regardless of competency count }}
+      <div class="sg-side-col sg-side-col-once">
+        <div class="sg-nav-card">
+          <div class="sg-nav-header"><i class="fa fa-compass mr-2"></i>Question navigator</div>
+          <div class="sg-nav-body">
+            <div class="sg-nav-grid" id="sg-nav-grid"></div>
+            <div class="sg-nav-stats">
+              <div><span>Answered</span><span class="val" id="sg-stat-answered">0</span></div>
+              <div><span>Flagged</span><span class="val" id="sg-stat-flagged">0</span></div>
+              <div><span>Remaining</span><span class="val" id="sg-stat-remaining">{{total_q}}</span></div>
+            </div>
+            <button type="submit" class="sg-nav-submit-btn" id="sg-submit-btn">
+              <i class="fa fa-check-circle"></i>Submit
+            </button>
+            <a href="{{{wwwroot}}}/local/skillgap/user/dashboard.php" class="sg-save-exit">Save &amp; exit</a>
+          </div>
+                </div>
+      </div>
+      {{/has_comp_blocks}}
     </div>
-    {{/comp_blocks}}
-
-    {{^comp_blocks}}
-    <div class="alert alert-warning">
-      <i class="fa fa-info-circle mr-2"></i>No questions found for this assessment. Please contact your administrator.
-    </div>
-    {{/comp_blocks}}
-
-
-    <div class="d-flex justify-content-end mt-2 mb-4">
-  <button type="submit" class="btn btn-success btn-lg" id="sg-submit-btn">
-    <i class="fa fa-check-circle mr-2"></i>Submit Assessment
-  </button>
-</div>
   </form>
 </div>
+
+<script>
+(function(){
+  var root = document.currentScript.previousElementSibling;
+  if(!root || !root.classList.contains('local-skillgap')){ root = document.querySelector('.local-skillgap'); }
+  if(!root) return;
+
+  var questionBlocks = Array.prototype.slice.call(root.querySelectorAll('.sg-question-block'));
+  if(!questionBlocks.length) return;
+
+  var navGrid   = root.querySelector('#sg-nav-grid');
+  var current   = 0;
+
+  function isAnswered(block){
+    return !!block.querySelector('.sg-answer-radio:checked');
+  }
+  function isFlagged(block){
+    return block.classList.contains('sg-flagged');
+  }
+
+  function buildNav(){
+    navGrid.innerHTML = '';
+    questionBlocks.forEach(function(block, idx){
+      var dot = document.createElement('div');
+      dot.className = 'sg-nav-dot';
+      dot.textContent = (idx + 1);
+      dot.addEventListener('click', function(){ goTo(idx); });
+      navGrid.appendChild(dot);
+    });
+  }
+
+  function refreshUI(){
+    var answeredCount = 0, flaggedCount = 0;
+    questionBlocks.forEach(function(block, idx){
+      var dot = navGrid.children[idx];
+      var answered = isAnswered(block);
+      var flagged  = isFlagged(block);
+      if(answered) answeredCount++;
+      if(flagged) flaggedCount++;
+      dot.classList.toggle('current', idx === current);
+      dot.classList.toggle('answered', answered);
+      dot.classList.toggle('flagged', flagged);
+    });
+    var total = questionBlocks.length;
+    var pct = total ? Math.round((answeredCount/total)*100) : 0;
+
+    var progressFill = root.querySelector('#sg-progress-bar');
+    if(progressFill) progressFill.style.width = pct + '%';
+    var answeredLabel = root.querySelector('#sg-answered-of-total');
+    if(answeredLabel) answeredLabel.textContent = answeredCount + ' of ' + total + ' answered';
+    var pctLabel = root.querySelector('#sg-progress-pct');
+    if(pctLabel) pctLabel.textContent = pct + '%';
+
+    var statAnswered = root.querySelector('#sg-stat-answered');
+    if(statAnswered) statAnswered.textContent = answeredCount;
+    var statFlagged = root.querySelector('#sg-stat-flagged');
+    if(statFlagged) statFlagged.textContent = flaggedCount;
+    var statRemaining = root.querySelector('#sg-stat-remaining');
+    if(statRemaining) statRemaining.textContent = (total - answeredCount);
+  }
+
+  function goTo(idx){
+    if(idx < 0 || idx >= questionBlocks.length) return;
+    questionBlocks[current].classList.remove('sg-q-active');
+    current = idx;
+    var block = questionBlocks[current];
+    block.classList.add('sg-q-active');
+    var label = block.querySelector('.sg-q-position-label');
+    if(label) label.textContent = 'Question ' + (current+1) + ' of ' + questionBlocks.length;
+    var prevBtn = block.querySelector('.sg-nav-prev');
+    if(prevBtn) prevBtn.disabled = (current === 0);
+    var nextBtn = block.querySelector('.sg-nav-next');
+    if(nextBtn){
+      if(current === questionBlocks.length - 1){
+        nextBtn.innerHTML = 'Finish<i class="fa fa-check ml-1"></i>';
+      } else {
+        nextBtn.innerHTML = 'Next<i class="fa fa-arrow-right ml-1"></i>';
+      }
+    }
+    refreshUI();
+  }
+
+  questionBlocks.forEach(function(block, idx){
+    block.querySelectorAll('.sg-answer-radio').forEach(function(radio){
+      radio.addEventListener('change', function(){
+        block.querySelectorAll('.sg-option-label').forEach(function(lbl){ lbl.classList.remove('sg-selected'); });
+        if(radio.checked){
+          var lbl = block.querySelector('label[for="' + radio.id + '"]');
+          if(lbl) lbl.classList.add('sg-selected');
+        }
+        refreshUI();
+      });
+    });
+
+    var flagBtn = block.querySelector('.sg-flag-toggle');
+    if(flagBtn){
+      flagBtn.addEventListener('click', function(){
+        block.classList.toggle('sg-flagged');
+        flagBtn.classList.toggle('flagged');
+        refreshUI();
+      });
+    }
+
+    var prevBtn = block.querySelector('.sg-nav-prev');
+    if(prevBtn) prevBtn.addEventListener('click', function(){ goTo(idx - 1); });
+
+    var nextBtn = block.querySelector('.sg-nav-next');
+    if(nextBtn) nextBtn.addEventListener('click', function(){
+      if(idx === questionBlocks.length - 1){
+        var submitBtn = root.querySelector('#sg-submit-btn');
+        if(submitBtn) submitBtn.click();
+      } else {
+        goTo(idx + 1);
+      }
+    });
+  });
+
+  buildNav();
+  goTo(0);
+
+  // Elapsed timer (decorative — counts up; no assessment duration data is
+  // available in this template's context, so no countdown is fabricated).
+  var elapsedEl = root.querySelector('#sg-elapsed-timer');
+  if(elapsedEl){
+    var seconds = 0;
+    setInterval(function(){
+      seconds++;
+      var m = Math.floor(seconds/60);
+      var s = seconds%60;
+      elapsedEl.textContent = (m<10?'0':'')+m+':'+(s<10?'0':'')+s;
+    }, 1000);
+  }
+})();
+</script>

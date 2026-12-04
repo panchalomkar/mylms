@@ -450,7 +450,7 @@ class main implements renderable, templatable {
 
         $defaultvariables = [
             'totalcoursecount' => count(enrol_get_all_users_courses($USER->id, true)),
-            'nocoursesimg' => 'abc.png',
+            'nocoursesimg' => 'https://img.icons8.com/stickers/100/education.png',
             'newcourseurl' => $newcourseurl,
             'grouping' => $this->grouping,
             'sort' => $sort,

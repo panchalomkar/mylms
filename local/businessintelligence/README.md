@@ -24,3 +24,8 @@ Profile field short names (configurable): `department`, `designation`, `branchna
 optional `reportingmanager:` prefix), `trainertype` (contains "guest"/"external" → guest trainer).
 Competency filter = learners with a Skill Gap result for that competency.
 Missing source plugins are detected at runtime and simply show 0.
+
+## Changelog
+**1.8.7** – Date range filter now has a *Custom Range* option with a calendar picker (start/end date, quick selections);
+all report pages, KPIs, trends, drill-downs and CSV exports follow the chosen period. Entities such as `&amp;` are no
+longer shown in popups, tables, charts, filters or exports.

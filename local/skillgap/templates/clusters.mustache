@@ -206,8 +206,8 @@
                 </td>
                 <td><span class="sg-status-badge sg-status-{{cluster_badge}}">{{cluster_status}}</span></td>
                 <td class="text-center">
-                  <a href="{{{wwwroot}}}/local/skillgap/admin/clusters.php?action=view&id={{id}}" class="sg-act-icon" title="View"><i class="fa fa-eye"></i></a>
-                  <a href="{{{wwwroot}}}/local/skillgap/admin/clusters.php?action=edit&id={{id}}" class="sg-act-icon" title="Edit"><i class="fa fa-pencil"></i></a>
+                  <a class="d-none" href="{{{wwwroot}}}/local/skillgap/admin/clusters.php?action=view&id={{id}}&sesskey={{sesskey}}" class="sg-act-icon" title="View"><i class="fa fa-eye"></i></a>
+                  <a class="d-none"  href="{{{wwwroot}}}/local/skillgap/admin/clusters.php?action=edit&id={{id}}&sesskey={{sesskey}}" class="sg-act-icon" title="Edit"><i class="fa fa-pencil"></i></a>
                   <form method="post" action="{{{wwwroot}}}/local/skillgap/admin/clusters.php" class="d-inline"
                         onsubmit="return confirm('Delete cluster?');">
                     <input type="hidden" name="action"  value="delete">

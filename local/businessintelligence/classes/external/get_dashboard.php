@@ -44,6 +44,8 @@ class get_dashboard extends external_api {
             'branch'      => new external_value(PARAM_TEXT, 'Branch profile value', VALUE_DEFAULT, ''),
             'manager'     => new external_value(PARAM_TEXT, 'Reporting manager e-mail', VALUE_DEFAULT, ''),
             'competency'  => new external_value(PARAM_INT, 'Skill gap competency id', VALUE_DEFAULT, 0),
+            'from'        => new external_value(PARAM_TEXT, 'Custom range start (Y-m-d)', VALUE_DEFAULT, ''),
+            'to'          => new external_value(PARAM_TEXT, 'Custom range end (Y-m-d)', VALUE_DEFAULT, ''),
         ];
     }
 
@@ -65,12 +67,14 @@ class get_dashboard extends external_api {
      * @param string $branch
      * @param string $manager
      * @param int $competency
+     * @param string $from
+     * @param string $to
      * @return array
      */
     public static function execute($range = filters::DEFAULT_RANGE, $department = '', $designation = '', $branch = '',
-            $manager = '', $competency = 0): array {
+            $manager = '', $competency = 0, $from = '', $to = ''): array {
         $params = self::validate_parameters(self::execute_parameters(), compact('range', 'department', 'designation',
-            'branch', 'manager', 'competency'));
+            'branch', 'manager', 'competency', 'from', 'to'));
         $context = \context_system::instance();
         self::validate_context($context);
         require_capability('local/businessintelligence:view', $context);

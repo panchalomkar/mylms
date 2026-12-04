@@ -58,12 +58,14 @@ class get_drilldown extends external_api {
      * @param string $branch
      * @param string $manager
      * @param int $competency
+     * @param string $from
+     * @param string $to
      * @return array
      */
     public static function execute($report, $level = 'org', $dept = '', $desig = '', $range = filters::DEFAULT_RANGE,
-            $department = '', $designation = '', $branch = '', $manager = '', $competency = 0): array {
+            $department = '', $designation = '', $branch = '', $manager = '', $competency = 0, $from = '', $to = ''): array {
         $params = self::validate_parameters(self::execute_parameters(), compact('report', 'level', 'dept', 'desig',
-            'range', 'department', 'designation', 'branch', 'manager', 'competency'));
+            'range', 'department', 'designation', 'branch', 'manager', 'competency', 'from', 'to'));
         $context = \context_system::instance();
         self::validate_context($context);
         require_capability('local/businessintelligence:view', $context);

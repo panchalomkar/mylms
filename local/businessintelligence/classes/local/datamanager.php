@@ -136,6 +136,22 @@ class datamanager {
      */
     public static function import_csv(string $kind, string $path): array {
         $res = ['imported' => 0, 'errors' => [], 'fatal' => '', 'total' => 0];
+        if ($kind === 'kpi' && $GLOBALS['DB']->get_manager()->table_exists('local_bi_kpi_def')) {
+            // Same rules as the External Business KPI Configuration upload: match by username, KPI configured for the
+            // learner's department + designation, rejected rows reported.
+            $csv = kpiconfig::read_csv($path);
+            if ($csv['fatal'] !== '') {
+                $res['fatal'] = $csv['fatal'];
+                return $res;
+            }
+            $r = kpiconfig::ingest($csv['rows'], 'csv', 'KPI CSV');
+            $res['total'] = $r['total'];
+            $res['imported'] = $r['accepted'];
+            foreach ($r['rejects'] as $rej) {
+                $res['errors'][] = [$rej[0], $rej[4]];
+            }
+            return $res;
+        }
         $content = file_get_contents($path);
         if ($content === false || trim($content) === '') {
             $res['fatal'] = self::s('td_err_csvempty');
