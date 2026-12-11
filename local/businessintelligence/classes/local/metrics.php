@@ -293,7 +293,7 @@ class metrics {
                 ];
                 $stages = $o['charts'][0]['data']['stages'] ?? [];
                 if ($stages) {
-                    $reports['outcome']['charts']['funnel'] = ['stages' => $stages];
+                    $reports['outcome']['charts']['funnel'] = ['stages' => $stages, 'centered' => true];
                 }
             } catch (\Throwable $e) {
                 debugging($e->getMessage(), DEBUG_DEVELOPER);

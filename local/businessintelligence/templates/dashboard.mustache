@@ -4,7 +4,7 @@
     display: flex;
 }
 [data-report="outcome"] .lbi-grid-1{
-    display: none;
+    display: nonee;
 }
 </style>
 
@@ -21,6 +21,8 @@
             <div class="lbi-pagehead-actions lbi-noprint">
                 <button type="button" class="lbi-btn lbi-btn-outline" data-action="csv">{{{icondownload}}}<span>{{#str}}exportcsv, local_businessintelligence{{/str}}</span></button>
                 <button type="button" class="lbi-btn lbi-btn-outline" data-action="pdf">{{{iconpdf}}}<span>{{#str}}exportpdf, local_businessintelligence{{/str}}</span></button>
+                <button type="button" class="lbi-btn lbi-btn-outline" data-action="xlsx">{{{iconxlsx}}}<span>{{#str}}exportxlsx, local_businessintelligence{{/str}}</span></button>
+                {{#canemail}}<button type="button" class="lbi-btn lbi-btn-outline" data-action="email">{{{iconmail}}}<span>{{#str}}rm_email, local_businessintelligence{{/str}}</span></button>{{/canemail}}
             </div>
         </header>
 
@@ -76,7 +78,18 @@
                                 <p class="lbi-report-desc">{{desc}}</p>
                             </div>
                         </div>
-                        {{> local_businessintelligence/info}}
+                        <div class="lbi-report-tools">
+                            {{> local_businessintelligence/info}}
+                            <div class="lbi-rm-menuwrap lbi-noprint">
+                                <button type="button" class="lbi-rm-kebab" data-action="rm-menu" aria-haspopup="menu" aria-expanded="false" aria-label="{{#str}}rm_reportactions, local_businessintelligence{{/str}}">{{{iconmore}}}</button>
+                                <div class="lbi-rm-menu" role="menu" hidden>
+                                    <button type="button" role="menuitem" class="lbi-rm-menuitem" data-rm="pdf">{{{iconpdf}}}<span>{{#str}}rm_exportpdf, local_businessintelligence{{/str}}</span></button>
+                                    <button type="button" role="menuitem" class="lbi-rm-menuitem" data-rm="xlsx">{{{iconxlsx}}}<span>{{#str}}rm_exportxlsx, local_businessintelligence{{/str}}</span></button>
+                                    <button type="button" role="menuitem" class="lbi-rm-menuitem" data-rm="csv">{{{icondownload}}}<span>{{#str}}rm_exportcsv, local_businessintelligence{{/str}}</span></button>
+                                    {{#canemail}}<button type="button" role="menuitem" class="lbi-rm-menuitem" data-rm="email">{{{iconmail}}}<span>{{#str}}rm_sendemail, local_businessintelligence{{/str}}</span></button>{{/canemail}}
+                                </div>
+                            </div>
+                        </div>
                     </div>
                     <div class="lbi-statgrid">
                         {{#stats}}

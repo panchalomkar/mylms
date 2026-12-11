@@ -60,6 +60,7 @@ if ($report === 'learning') {
     echo $OUTPUT->header();
     echo $output->render_from_template('local_businessintelligence/learning',
         (new \local_businessintelligence\output\learning_page($filters))->export_for_template($output));
+    echo \local_businessintelligence\local\reportmail::ui_html();
     echo $OUTPUT->footer();
     die;
 }
@@ -71,6 +72,7 @@ if ($report === 'learningpaths') {
     echo $OUTPUT->header();
     echo $output->render_from_template('local_businessintelligence/lppage',
         (new \local_businessintelligence\output\lp_page($filters))->export_for_template($output));
+    echo \local_businessintelligence\local\reportmail::ui_html();
     echo $OUTPUT->footer();
     die;
 }
@@ -86,6 +88,7 @@ if (isset(\local_businessintelligence\local\analysis::PROVIDERS[$report])) {
     echo $OUTPUT->header();
     echo $output->render_from_template('local_businessintelligence/analysis',
         (new \local_businessintelligence\output\analysis_page($filters, $report))->export_for_template($output));
+    echo \local_businessintelligence\local\reportmail::ui_html();
     echo $OUTPUT->footer();
     die;
 }
@@ -97,6 +100,7 @@ if ($report === 'skillgap') {
     echo $OUTPUT->header();
     echo $output->render_from_template('local_businessintelligence/sgpage',
         (new \local_businessintelligence\output\sg_page($filters))->export_for_template($output));
+    echo \local_businessintelligence\local\reportmail::ui_html();
     echo $OUTPUT->footer();
     die;
 }
@@ -108,6 +112,7 @@ if ($report === 'sessions') {
     echo $OUTPUT->header();
     echo $output->render_from_template('local_businessintelligence/sessionspage',
         (new \local_businessintelligence\output\sessions_page($filters))->export_for_template($output));
+    echo \local_businessintelligence\local\reportmail::ui_html();
     echo $OUTPUT->footer();
     die;
 }
@@ -122,4 +127,5 @@ $output = $PAGE->get_renderer('core');
 echo $OUTPUT->header();
 echo $output->render_from_template('local_businessintelligence/drilldown',
     (new \local_businessintelligence\output\drilldown_page($filters, $report))->export_for_template($output));
+echo \local_businessintelligence\local\reportmail::ui_html();
 echo $OUTPUT->footer();

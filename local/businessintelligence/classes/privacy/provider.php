@@ -83,6 +83,12 @@ class provider implements
             'rejects' => 'privacy:metadata:kpibatch:rejects',
             'timecreated' => 'privacy:metadata:timecreated',
         ], 'privacy:metadata:kpibatch');
+        $collection->add_database_table('local_bi_mailschedule', [
+            'userid' => 'privacy:metadata:mailschedule:userid',
+            'recipients' => 'privacy:metadata:mailschedule:recipients',
+            'subject' => 'privacy:metadata:mailschedule:subject',
+            'message' => 'privacy:metadata:mailschedule:message',
+        ], 'privacy:metadata:mailschedule');
         return $collection;
     }
 
@@ -97,7 +103,8 @@ class provider implements
         $list = new contextlist();
         if ($DB->record_exists('local_bi_kpi_value', ['userid' => $userid])
                 || $DB->record_exists('local_bi_session', ['traineruserid' => $userid])
-                || $DB->record_exists('local_bi_fb_response', ['userid' => $userid])) {
+                || $DB->record_exists('local_bi_fb_response', ['userid' => $userid])
+                || $DB->record_exists('local_bi_mailschedule', ['userid' => $userid])) {
             $list->add_system_context();
         }
         return $list;
@@ -115,6 +122,7 @@ class provider implements
         $userlist->add_from_sql('userid', 'SELECT userid FROM {local_bi_kpi_value} WHERE userid > 0', []);
         $userlist->add_from_sql('traineruserid', 'SELECT traineruserid FROM {local_bi_session} WHERE traineruserid > 0', []);
         $userlist->add_from_sql('userid', 'SELECT userid FROM {local_bi_fb_response} WHERE userid > 0', []);
+        $userlist->add_from_sql('userid', 'SELECT userid FROM {local_bi_mailschedule} WHERE userid > 0', []);
     }
 
     /**
@@ -144,6 +152,12 @@ class provider implements
                 $responses[] = ['sessionid' => $r->sessionid, 'learnerid' => $r->learnerid, 'answers' => $r->answers,
                     'comments' => $r->comments, 'timecreated' => transform::datetime($r->timecreated)];
             }
+            $schedules = [];
+            foreach ($DB->get_records('local_bi_mailschedule', ['userid' => $userid], 'timecreated') as $r) {
+                $schedules[] = ['report' => $r->report, 'title' => $r->title, 'recipients' => $r->recipients,
+                    'subject' => $r->subject, 'message' => $r->message, 'format' => $r->format, 'frequency' => $r->frequency,
+                    'timecreated' => transform::datetime($r->timecreated)];
+            }
             $sub = [get_string('pluginname', 'local_businessintelligence')];
             if ($kpis) {
                 writer::with_context($context)->export_data($sub, (object)['kpivalues' => $kpis]);
@@ -153,6 +167,9 @@ class provider implements
             }
             if ($responses) {
                 writer::with_context($context)->export_related_data($sub, 'trainingfeedback', (object)['responses' => $responses]);
+            }
+            if ($schedules) {
+                writer::with_context($context)->export_related_data($sub, 'reportemails', (object)['schedules' => $schedules]);
             }
         }
     }
@@ -168,6 +185,7 @@ class provider implements
             $DB->delete_records_select('local_bi_kpi_value', 'userid > 0');
             $DB->set_field_select('local_bi_session', 'traineruserid', 0, 'traineruserid > 0');
             $DB->delete_records_select('local_bi_fb_response', 'userid > 0');
+            $DB->delete_records_select('local_bi_mailschedule', 'userid > 0');
         }
     }
 
@@ -184,6 +202,7 @@ class provider implements
                 $DB->delete_records('local_bi_kpi_value', ['userid' => $userid]);
                 $DB->set_field('local_bi_session', 'traineruserid', 0, ['traineruserid' => $userid]);
                 $DB->delete_records('local_bi_fb_response', ['userid' => $userid]);
+                $DB->delete_records('local_bi_mailschedule', ['userid' => $userid]);
             }
         }
     }
@@ -202,5 +221,6 @@ class provider implements
         $DB->delete_records_select('local_bi_kpi_value', "userid $in", $params);
         $DB->set_field_select('local_bi_session', 'traineruserid', 0, "traineruserid $in", $params);
         $DB->delete_records_select('local_bi_fb_response', "userid $in", $params);
+        $DB->delete_records_select('local_bi_mailschedule', "userid $in", $params);
     }
 }

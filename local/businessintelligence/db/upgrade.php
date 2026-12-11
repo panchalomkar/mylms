@@ -158,5 +158,40 @@ function xmldb_local_businessintelligence_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026113000, 'local', 'businessintelligence');
     }
 
+    if ($oldversion < 2026120800) {
+        // Send over email: report e-mails on a schedule.
+        $table = new xmldb_table('local_bi_mailschedule');
+        if (!$dbman->table_exists($table)) {
+            $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+            $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('companyid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('report', XMLDB_TYPE_CHAR, '30', null, XMLDB_NOTNULL);
+            $table->add_field('source', XMLDB_TYPE_CHAR, '10', null, XMLDB_NOTNULL, null, 'block');
+            $table->add_field('title', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL);
+            $table->add_field('recipients', XMLDB_TYPE_TEXT, null, null, XMLDB_NOTNULL);
+            $table->add_field('subject', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL);
+            $table->add_field('message', XMLDB_TYPE_TEXT);
+            $table->add_field('format', XMLDB_TYPE_CHAR, '4', null, XMLDB_NOTNULL, null, 'pdf');
+            $table->add_field('frequency', XMLDB_TYPE_CHAR, '10', null, XMLDB_NOTNULL, null, 'daily');
+            $table->add_field('weekday', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '1');
+            $table->add_field('monthday', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '1');
+            $table->add_field('timeofday', XMLDB_TYPE_INTEGER, '5', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('usefilters', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '1');
+            $table->add_field('filters', XMLDB_TYPE_TEXT);
+            $table->add_field('viewdata', XMLDB_TYPE_TEXT);
+            $table->add_field('enabled', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '1');
+            $table->add_field('nextrun', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('lastrun', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('laststatus', XMLDB_TYPE_CHAR, '255');
+            $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+            $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+            $table->add_key('userid', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+            $table->add_index('enablednext', XMLDB_INDEX_NOTUNIQUE, ['enabled', 'nextrun']);
+            $dbman->create_table($table);
+        }
+        upgrade_plugin_savepoint(true, 2026120800, 'local', 'businessintelligence');
+    }
+
     return true;
 }

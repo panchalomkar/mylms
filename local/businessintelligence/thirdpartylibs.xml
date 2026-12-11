@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<libraries>
+  <library>
+    <location>fonts</location>
+    <name>DejaVu Sans (subset for chart images)</name>
+    <description>Font used to draw the charts of exported / e-mailed reports (includes the rupee sign).</description>
+    <version>2.37</version>
+    <license>Bitstream Vera / public domain (DejaVu changes)</license>
+    <licenseversion></licenseversion>
+    <repository>https://github.com/dejavu-fonts/dejavu-fonts</repository>
+  </library>
+</libraries>

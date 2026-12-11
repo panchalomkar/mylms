@@ -44,3 +44,35 @@ function local_businessintelligence_extend_navigation(global_navigation $navigat
     );
     $node->showinflatnavigation = true;
 }
+
+/**
+ * Serve report e-mail files: the chart images shown in a report e-mail and its attachment (format pill link).
+ *
+ * The files sit in a folder named after a random 128-bit token, so only someone who got the e-mail has the link;
+ * they are deleted after {@see \local_businessintelligence\local\reportmail::KEEPDAYS} days.
+ *
+ * @param stdClass $course
+ * @param stdClass|null $cm
+ * @param context $context
+ * @param string $filearea
+ * @param array $args
+ * @param bool $forcedownload
+ * @param array $options
+ * @return bool false when not found
+ */
+function local_businessintelligence_pluginfile($course, $cm, $context, $filearea, $args, $forcedownload, array $options = []) {
+    if ($context->contextlevel != CONTEXT_SYSTEM || $filearea !== \local_businessintelligence\local\reportmail::FILEAREA) {
+        return false;
+    }
+    $itemid = (int)array_shift($args);
+    $token = (string)array_shift($args);
+    $filename = (string)array_pop($args);
+    if ($itemid !== 0 || !preg_match('/^[a-f0-9]{32}$/', $token) || $args || $filename === '') {
+        return false;
+    }
+    $file = get_file_storage()->get_file($context->id, 'local_businessintelligence', $filearea, 0, '/' . $token . '/', $filename);
+    if (!$file || $file->is_directory()) {
+        return false;
+    }
+    send_stored_file($file, 7 * DAYSECS, 0, $forcedownload, $options);
+}

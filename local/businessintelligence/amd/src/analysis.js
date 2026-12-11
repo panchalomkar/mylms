@@ -21,8 +21,9 @@
  * @copyright  2026 AkosMD Tech
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-define(['core/ajax', 'core/str', 'local_businessintelligence/charts', 'local_businessintelligence/filters'],
-function(Ajax, Str, Charts, Filters) {
+define(['core/ajax', 'core/str', 'local_businessintelligence/charts', 'local_businessintelligence/filters',
+    'local_businessintelligence/reportmail'],
+function(Ajax, Str, Charts, Filters, ReportMail) {
     'use strict';
 
     var root, report, state, path = [], level = null, overview = null, token = 0, str = {}, icons = {};
@@ -160,7 +161,7 @@ function(Ajax, Str, Charts, Filters) {
                 Charts.donut(box, c.data, o);
                 break;
             case 'funnel':
-                Charts.funnel(box, c.data, o);
+                Charts.funnel(box, c.data, report === 'outcome' ? Object.assign({centered: true}, o) : o);
                 break;
             case 'line':
                 Charts.line(box, c.data, o);
@@ -733,6 +734,9 @@ function(Ajax, Str, Charts, Filters) {
         if (b.type === 'chart') {
             return chartCard(b);
         }
+        if (b.type === 'prepost') {
+            return prepostCard(b);
+        }
         var card = el('div', 'lbi-card lbi-lp-card' + (b.tone ? ' lbi-an-tone-card is-' + b.tone : ''));
         var head = el('div', 'lbi-lp-cardhead');
         head.appendChild(el('h3', 'lbi-lp-cardtitle', b.title));
@@ -741,6 +745,281 @@ function(Ajax, Str, Charts, Filters) {
         }
         card.appendChild(head);
         card.appendChild(simpleTable(b.heads, b.rows, 'lbi-an-blocktable'));
+        return card;
+    }
+
+    /**
+     * Pre -> post per employee: one card each with the change badge and a track marking the pre and post values (scaled
+     * per KPI); legend at the bottom.
+     *
+     * @param {Object} b
+     * @return {HTMLElement}
+     */
+    function prepostCard(b) {
+        var card = el('div', 'lbi-card lbi-lp-card lbi-an-pp');
+        var head = el('div', 'lbi-lp-cardhead');
+        head.appendChild(el('h3', 'lbi-lp-cardtitle', b.title));
+        if (b.info) {
+            head.appendChild(info(b.info, true));
+        }
+        card.appendChild(head);
+        if (!b.rows || !b.rows.length) {
+            card.appendChild(el('div', 'lbi-an-pp-empty', b.empty || str.nodata));
+            return card;
+        }
+        var list = el('div', 'lbi-an-pp-list');
+        var per = Math.max(1, b.perpage || 6);
+        var view = {uid: 0, page: 1};
+
+        // User filter: one user (all of their KPIs) or everybody; searchable.
+        var users = [];
+        var seen = {};
+        b.rows.forEach(function(r) {
+            if (!seen[r.uid]) {
+                seen[r.uid] = {uid: r.uid, name: r.name, n: 0};
+                users.push(seen[r.uid]);
+            }
+            seen[r.uid].n++;
+        });
+        var flt = b.filter || {};
+        var wrap = el('div', 'lbi-an-pick lbi-an-pp-filter lbi-noprint');
+        var btn = el('button', 'lbi-an-pick-btn');
+        btn.type = 'button';
+        btn.setAttribute('aria-haspopup', 'listbox');
+        btn.setAttribute('aria-expanded', 'false');
+        var btntext = el('span', 'lbi-an-pick-btntext');
+        btn.appendChild(btntext);
+        var caret = el('span', 'lbi-an-pick-caret');
+        caret.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" ' +
+            'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+        btn.appendChild(caret);
+        wrap.appendChild(btn);
+        var panel = el('div', 'lbi-an-pick-panel');
+        panel.hidden = true;
+        var sw = el('div', 'lbi-an-pick-search');
+        sw.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" ' +
+            'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/>' +
+            '<path d="m21 21-4.3-4.3"/></svg>';
+        var q = el('input');
+        q.type = 'search';
+        q.placeholder = flt.search || '';
+        q.setAttribute('aria-label', flt.search || '');
+        sw.appendChild(q);
+        panel.appendChild(sw);
+        var opts = el('div', 'lbi-an-pick-list');
+        opts.setAttribute('role', 'listbox');
+        panel.appendChild(opts);
+        var nomatch = el('p', 'lbi-an-pick-nomatch', flt.nomatch || '');
+        nomatch.hidden = true;
+        panel.appendChild(nomatch);
+        wrap.appendChild(panel);
+        var optNodes = [];
+        [{uid: 0, name: flt.all || '', n: b.rows.length}].concat(users).forEach(function(u) {
+            var o = el('button', 'lbi-an-pick-item lbi-an-pp-opt' + (u.uid ? '' : ' is-all'));
+            o.type = 'button';
+            o.setAttribute('role', 'option');
+            o.appendChild(el('span', 'lbi-an-pick-name', u.name));
+            o.appendChild(el('span', 'lbi-an-pp-optn', String(u.n)));
+            o.addEventListener('click', function() {
+                view.uid = u.uid;
+                view.page = 1;
+                openPanel(false);
+                btn.focus();
+                draw();
+            });
+            optNodes.push({node: o, u: u});
+            opts.appendChild(o);
+        });
+        q.addEventListener('input', function() {
+            var t = q.value.trim().toLowerCase();
+            var shown = 0;
+            optNodes.forEach(function(x) {
+                var ok = !t || !x.u.uid || String(x.u.name).toLowerCase().indexOf(t) >= 0;
+                x.node.hidden = !ok;
+                shown += ok && x.u.uid ? 1 : 0;
+            });
+            nomatch.hidden = shown > 0 || !t;
+        });
+        q.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                var first = optNodes.filter(function(x) {
+                    return !x.node.hidden && x.u.uid;
+                })[0];
+                if (first) {
+                    e.preventDefault();
+                    first.node.click();
+                }
+            }
+        });
+        var openPanel = function(yes) {
+            panel.hidden = !yes;
+            btn.setAttribute('aria-expanded', yes ? 'true' : 'false');
+            wrap.classList.toggle('is-open', yes);
+            if (yes) {
+                q.value = '';
+                q.dispatchEvent(new Event('input'));
+                q.focus();
+            }
+        };
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            openPanel(panel.hidden);
+        });
+        panel.addEventListener('click', function(e) {
+            e.stopPropagation();
+        });
+        wrap.lbiClose = function() {
+            openPanel(false);
+        };
+        wrap.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && !panel.hidden) {
+                openPanel(false);
+                btn.focus();
+            }
+        });
+        if (!pickerCard.bound) {
+            pickerCard.bound = true;
+            document.addEventListener('click', function() {
+                document.querySelectorAll('.lbi-an-pick.is-open').forEach(function(w) {
+                    if (w.lbiClose) {
+                        w.lbiClose();
+                    }
+                });
+            });
+        }
+        if (users.length > 1) {
+            head.appendChild(wrap);
+        }
+
+        // Pager.
+        var foot = el('div', 'lbi-lp-tablefoot lbi-an-pp-foot lbi-noprint');
+        var showing = el('span', 'lbi-lp-showing');
+        foot.appendChild(showing);
+        var pager = el('div', 'lbi-lp-pager');
+        var prev = el('button', 'lbi-pagebtn');
+        prev.type = 'button';
+        prev.innerHTML = icons.prev || '&lsaquo;';
+        prev.setAttribute('aria-label', str.previous || 'Previous');
+        var pinfo = el('span', 'lbi-pageinfo');
+        var next = el('button', 'lbi-pagebtn');
+        next.type = 'button';
+        next.innerHTML = icons.next || '&rsaquo;';
+        next.setAttribute('aria-label', str.next || 'Next');
+        pager.appendChild(prev);
+        pager.appendChild(pinfo);
+        pager.appendChild(next);
+        foot.appendChild(pager);
+        prev.addEventListener('click', function() {
+            view.page--;
+            draw();
+        });
+        next.addEventListener('click', function() {
+            view.page++;
+            draw();
+        });
+
+        /**
+         * Draw the cards of the selected user / page.
+         */
+        function draw() {
+            var rows = view.uid ? b.rows.filter(function(r) {
+                return r.uid === view.uid;
+            }) : b.rows;
+            var pages = Math.max(1, Math.ceil(rows.length / per));
+            view.page = Math.max(1, Math.min(pages, view.page));
+            list.innerHTML = '';
+            rows.slice((view.page - 1) * per, view.page * per).forEach(function(r) {
+                list.appendChild(itemNode(r));
+            });
+            var sel = view.uid ? seen[view.uid] : null;
+            btntext.textContent = (flt.label ? flt.label + ': ' : '') + (sel ? sel.name : flt.all || '');
+            optNodes.forEach(function(x) {
+                var on = x.u.uid === view.uid;
+                x.node.classList.toggle('is-selected', on);
+                x.node.setAttribute('aria-selected', on ? 'true' : 'false');
+            });
+            var from = rows.length ? (view.page - 1) * per + 1 : 0;
+            showing.textContent = fmtstr(b.showing || '', {from: from, to: Math.min(rows.length, view.page * per),
+                total: rows.length});
+            pinfo.textContent = view.page + ' / ' + pages;
+            prev.disabled = view.page <= 1;
+            next.disabled = view.page >= pages;
+            foot.hidden = rows.length <= per;
+        }
+
+        /**
+         * One employee / KPI card.
+         *
+         * @param {Object} r
+         * @return {HTMLElement}
+         */
+        function itemNode(r) {
+            var tone = r.change > 0 ? 'up' : (r.change < 0 ? 'down' : 'flat');
+            var item = el('div', 'lbi-an-pp-item is-' + tone);
+            var top = el('div', 'lbi-an-pp-top');
+            var nm = el('div', 'lbi-an-pp-name');
+            nm.appendChild(el('div', 'lbi-an-pp-title', r.name));
+            if (r.sub) {
+                nm.appendChild(el('div', 'lbi-an-pp-sub', r.sub));
+            }
+            top.appendChild(nm);
+            var pill = el('span', 'lbi-an-pp-pill is-' + tone);
+            if (tone !== 'flat') {
+                var ic = el('span', 'lbi-an-pp-arrow');
+                ic.innerHTML = icons[tone] || '';
+                pill.appendChild(ic);
+            }
+            pill.appendChild(el('span', '', (r.change > 0 ? '+' : '') + Number(r.change).toFixed(1) + '%'));
+            top.appendChild(pill);
+            item.appendChild(top);
+
+            var pre = Math.max(0, Math.min(100, Number(r.prep) || 0));
+            var post = Math.max(0, Math.min(100, Number(r.postp) || 0));
+            var track = el('div', 'lbi-an-pp-track');
+            track.appendChild(el('span', 'lbi-an-pp-rail'));
+            var range = el('span', 'lbi-an-pp-range');
+            range.style.left = Math.min(pre, post) + '%';
+            range.style.width = Math.abs(post - pre) + '%';
+            track.appendChild(range);
+            // Markers close together: the lower one's tag / label sits left of their midpoint, the other's right of it.
+            var close = Math.abs(post - pre) < 18;
+            var mid = Math.max(16, Math.min(84, (pre + post) / 2));
+            var place = function(n, p, first) {
+                if (close) {
+                    n.style.left = mid + '%';
+                    n.classList.add(first ? 'is-left' : 'is-right');
+                    return;
+                }
+                n.style.left = p + '%';
+                n.classList.add(p < 7 ? 'is-start' : (p > 93 ? 'is-end' : 'is-mid'));
+            };
+            [['pre', pre, r.pre, b.heads.pre], ['post', post, r.post, b.heads.post]].forEach(function(x) {
+                var first = x[0] === 'pre' ? pre <= post : post < pre;
+                var tag = el('span', 'lbi-an-pp-tag is-' + x[0], x[2]);
+                place(tag, x[1], first);
+                track.appendChild(tag);
+                var dot = el('span', 'lbi-an-pp-dot is-' + x[0]);
+                dot.style.left = x[1] + '%';
+                dot.title = x[3] + ': ' + x[2];
+                track.appendChild(dot);
+                var lab = el('span', 'lbi-an-pp-lab is-' + x[0], x[3]);
+                place(lab, x[1], first);
+                track.appendChild(lab);
+            });
+            item.appendChild(track);
+            return item;
+        }
+        card.appendChild(list);
+        card.appendChild(foot);
+        draw();
+        var lg = el('div', 'lbi-legend lbi-an-pp-legend');
+        [['pre', b.legend.pre], ['post', b.legend.post]].forEach(function(x) {
+            var it = el('span', 'lbi-legend-item');
+            it.appendChild(el('span', 'lbi-an-pp-key is-' + x[0]));
+            it.appendChild(el('span', '', x[1]));
+            lg.appendChild(it);
+        });
+        card.appendChild(lg);
         return card;
     }
 
@@ -1028,6 +1307,53 @@ function(Ajax, Str, Charts, Filters) {
         root.querySelector('[data-region="pageinfo"]').textContent = view.page + ' / ' + pages;
         root.querySelector('[data-action="prev"]').disabled = view.page <= 1;
         root.querySelector('[data-action="next"]').disabled = view.page >= pages;
+        freeze(t.freeze || 0);
+    }
+
+    /**
+     * Freeze the first n columns of the level table while it scrolls sideways.
+     *
+     * @param {Number} n
+     */
+    function freeze(n) {
+        var tbl = root.querySelector('[data-region="thead"]').parentNode;
+        tbl.classList.toggle('lbi-an-hasfrozen', n > 0);
+        tbl.querySelectorAll('.lbi-an-frozen').forEach(function(c) {
+            c.classList.remove('lbi-an-frozen', 'is-lastfrozen');
+            c.style.left = '';
+        });
+        if (!n) {
+            return;
+        }
+        var head = tbl.tHead.rows[tbl.tHead.rows.length - 1];
+        if (!head || head.cells.length < n) {
+            return;
+        }
+        var lefts = [], x = 0;
+        for (var i = 0; i < n; i++) {
+            lefts.push(x);
+            x += head.cells[i].getBoundingClientRect().width;
+        }
+        var mark = function(c, i, last) {
+            c.classList.add('lbi-an-frozen');
+            c.classList.toggle('is-lastfrozen', last);
+            c.style.left = lefts[i] + 'px';
+        };
+        [].forEach.call(tbl.rows, function(row) {
+            if (row.classList.contains('lbi-an-bandrow')) {
+                var first = row.cells[0];
+                if (first && first.colSpan <= n) {
+                    mark(first, 0, first.colSpan === n);
+                }
+                return;
+            }
+            if (row.cells.length < n || row.cells[0].colSpan > 1) {
+                return;
+            }
+            for (var k = 0; k < n; k++) {
+                mark(row.cells[k], k, k === n - 1);
+            }
+        });
     }
 
     /**
@@ -1412,10 +1738,17 @@ function(Ajax, Str, Charts, Filters) {
             path = [];
             loadPage();
         });
+        // Server-built PDF / e-mail of the level on screen (title, applied filters, figures and table).
+        root.lbiView = function() {
+            return {path: path};
+        };
         root.querySelectorAll('[data-action="pdf"]').forEach(function(b) {
             b.addEventListener('click', function() {
-                window.print();
+                ReportMail.download(root, report, 'pdf', 'page');
             });
+        });
+        ReportMail.bindPage(root, report, function() {
+            return level && level.table ? Filters.plain(level.table.title) : '';
         });
         root.querySelector('[data-action="pagecsv"]').addEventListener('click', function() {
             csv(true);
@@ -1488,6 +1821,15 @@ function(Ajax, Str, Charts, Filters) {
                 });
                 Charts.setStrings(str);
                 bind();
+                var rt = null;
+                window.addEventListener('resize', function() {
+                    clearTimeout(rt);
+                    rt = setTimeout(function() {
+                        if (level && level.table && level.table.freeze) {
+                            freeze(level.table.freeze);
+                        }
+                    }, 150);
+                });
                 loadPage();
                 return null;
             }).catch(fail);

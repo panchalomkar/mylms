@@ -1,0 +1,150 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_businessintelligence/email_report
+
+    HTML e-mail of a report (Send over email). Inline styles and tables only, so it renders in e-mail clients.
+
+    Example context (json):
+    {
+        "site": "RAP LMS", "eyebrow": "BUSINESS INTELLIGENCE REPORT", "title": "Learning Progress Analytics",
+        "scope": "By Department", "generated": "8 December 2026, 9:00 AM", "period": "Last 6 months", "sender": "Deepak",
+        "message": "Please find this week's report.", "filters": [{"label": "Date range", "value": "Last 6 months"}],
+        "hasstats": true, "statrows": [{"cells": [{"label": "Learners", "value": "120", "hastrend": false}]}],
+        "preview": null, "url": "https://example.com", "filename": "report.pdf", "format": "PDF", "schedule": "",
+        "fileurl": "https://example.com/report.pdf", "hascharts": false, "charts": [],
+        "strings": {"period": "Period", "generated": "Generated", "sentby": "Sent by", "filters": "Applied filters",
+            "summary": "Key figures", "open": "Open in dashboard", "charts": "Charts", "download": "Download", "attached": "Attached:", "footer": "RAP LMS"}
+    }
+}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+</head>
+<body style="margin:0;padding:0;background:#eef2f6;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f2537;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f6;padding:28px 12px;">
+<tr><td align="center">
+<table role="presentation" width="640" cellpadding="0" cellspacing="0" style="width:100%;max-width:640px;background:#ffffff;border-radius:18px;overflow:hidden;box-shadow:0 10px 30px rgba(3,50,82,.10);">
+
+    <!-- Hero -->
+    <tr><td style="background:#033252;background-image:linear-gradient(135deg,#033252 0%,#0b4a73 100%);padding:30px 32px 26px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+            <td style="font-size:11px;font-weight:700;letter-spacing:2px;color:#f6c76e;text-transform:uppercase;">{{eyebrow}}</td>
+            <td align="right" style="font-size:12px;color:#b9cbd9;">{{site}}</td>
+        </tr></table>
+        <h1 style="margin:12px 0 4px;font-size:26px;line-height:1.25;font-weight:800;color:#ffffff;">{{title}}</h1>
+        {{#scope}}<p style="margin:0;font-size:14px;color:#d6e2ec;">{{scope}}</p>{{/scope}}
+        <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:18px;"><tr>
+            <td style="background:rgba(255,255,255,.12);border-radius:999px;padding:6px 14px;font-size:12px;color:#ffffff;">&#128197;&nbsp; {{strings.period}}: <strong>{{period}}</strong></td>
+            <td width="8"></td>
+            <td style="background:#eb980d;border-radius:999px;padding:6px 14px;font-size:12px;color:#ffffff;font-weight:700;">{{#fileurl}}<a href="{{fileurl}}" title="{{strings.download}} {{filename}}" style="color:#ffffff;text-decoration:none;display:inline-block;">&#11015;&nbsp; {{format}}</a>{{/fileurl}}{{^fileurl}}{{format}}{{/fileurl}}</td>
+        </tr></table>
+    </td></tr>
+    <tr><td style="height:4px;background:#eb980d;line-height:4px;font-size:0;">&nbsp;</td></tr>
+
+    <!-- Message -->
+    <tr><td style="padding:26px 32px 6px;">
+        {{#message}}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+            <td style="border-left:4px solid #eb980d;background:#fff8ec;border-radius:10px;padding:14px 16px;font-size:14px;line-height:1.6;color:#3b4b5a;">{{{message}}}</td>
+        </tr></table>
+        {{/message}}
+        <p style="margin:14px 0 0;font-size:12.5px;color:#5b7285;">{{strings.sentby}} <strong style="color:#033252;">{{sender}}</strong> &middot; {{strings.generated}} {{generated}}</p>
+        {{#schedule}}<p style="margin:6px 0 0;font-size:12.5px;color:#5b7285;">&#128338;&nbsp; {{schedule}}</p>{{/schedule}}
+    </td></tr>
+
+    {{#hasstats}}
+    <!-- Key figures -->
+    <tr><td style="padding:20px 32px 4px;">
+        <p style="margin:0 0 10px;font-size:12px;font-weight:800;letter-spacing:1.2px;color:#033252;text-transform:uppercase;">{{strings.summary}}</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+            {{#statrows}}
+            <tr>
+                {{#cells}}
+                <td width="25%" valign="top" style="padding:4px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f9fc;border:1px solid #e3e9ef;border-radius:12px;">
+                        <tr><td style="padding:12px 12px 4px;font-size:10.5px;font-weight:700;letter-spacing:.5px;color:#5b7285;text-transform:uppercase;">{{label}}</td></tr>
+                        <tr><td style="padding:0 12px 12px;font-size:22px;font-weight:800;color:#033252;">{{value}}
+                            {{#hastrend}}<span style="font-size:11.5px;font-weight:700;color:{{#down}}#d92d20{{/down}}{{^down}}#12965a{{/down}};">{{#down}}&#9660;{{/down}}{{^down}}&#9650;{{/down}} {{trend}}</span>{{/hastrend}}
+                        </td></tr>
+                    </table>
+                </td>
+                {{/cells}}
+            </tr>
+            {{/statrows}}
+        </table>
+    </td></tr>
+    {{/hasstats}}
+
+    {{#hascharts}}
+    <!-- Charts (as on the dashboard) -->
+    <tr><td style="padding:20px 32px 4px;">
+        <p style="margin:0 0 10px;font-size:12px;font-weight:800;letter-spacing:1.2px;color:#033252;text-transform:uppercase;">{{strings.charts}}</p>
+        {{#charts}}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px;border:1px solid #e3e9ef;border-radius:12px;">
+            <tr><td style="padding:12px 14px 4px;font-size:14px;font-weight:700;color:#033252;">{{title}}</td></tr>
+            <tr><td style="padding:4px 8px 10px;" align="center"><img src="{{src}}" width="{{width}}" alt="{{title}}" style="display:block;width:100%;max-width:{{width}}px;height:auto;border:0;"></td></tr>
+        </table>
+        {{/charts}}
+    </td></tr>
+    {{/hascharts}}
+
+    {{#preview}}
+    <!-- Table preview -->
+    <tr><td style="padding:20px 32px 4px;">
+        <p style="margin:0 0 10px;font-size:12px;font-weight:800;letter-spacing:1.2px;color:#033252;text-transform:uppercase;">{{title}}</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e9ef;border-radius:12px;overflow:hidden;border-collapse:separate;">
+            <tr>
+                {{#heads}}<td style="background:#033252;color:#ffffff;font-size:11px;font-weight:700;padding:10px;text-align:{{#num}}center{{/num}}{{^num}}left{{/num}};">{{text}}</td>{{/heads}}
+            </tr>
+            {{#rows}}
+            <tr>
+                {{#cells}}<td style="font-size:12.5px;padding:9px 10px;border-top:1px solid #edf1f5;text-align:{{#num}}center{{/num}}{{^num}}left{{/num}};{{#first}}font-weight:700;color:#033252;{{/first}}">{{text}}</td>{{/cells}}
+            </tr>
+            {{/rows}}
+        </table>
+        {{#more}}<p style="margin:8px 0 0;font-size:12px;color:#5b7285;">{{more}}</p>{{/more}}
+    </td></tr>
+    {{/preview}}
+
+    <!-- Applied filters -->
+    <tr><td style="padding:20px 32px 4px;">
+        <p style="margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:1.2px;color:#033252;text-transform:uppercase;">{{strings.filters}}</p>
+        <div style="line-height:30px;">
+            {{#filters}}<span style="display:inline-block;margin:0 6px 6px 0;padding:4px 11px;border:1px solid #dbe4ec;border-radius:999px;background:#f6f9fc;font-size:12px;color:#5b7285;line-height:18px;">{{label}}: <strong style="color:#0f2537;">{{value}}</strong></span>{{/filters}}
+        </div>
+    </td></tr>
+
+    <!-- Call to action -->
+    <tr><td style="padding:18px 32px 28px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f9fc;border:1px dashed #c9d6e2;border-radius:12px;"><tr>
+            <td style="padding:14px 16px;font-size:13px;color:#3b4b5a;">&#128206;&nbsp; {{strings.attached}} {{#fileurl}}<a href="{{fileurl}}" style="color:#033252;font-weight:700;">{{filename}}</a>{{/fileurl}}{{^fileurl}}<strong style="color:#033252;">{{filename}}</strong>{{/fileurl}}</td>
+            <td align="right" style="padding:10px 14px;">
+                <a href="{{url}}" style="display:inline-block;background:#033252;color:#ffffff;text-decoration:none;font-size:13px;font-weight:700;padding:11px 18px;border-radius:10px;white-space:nowrap;">{{strings.open}} &rarr;</a>
+            </td>
+        </tr></table>
+    </td></tr>
+
+    <tr><td style="background:#f6f9fc;border-top:1px solid #e3e9ef;padding:16px 32px;font-size:11.5px;color:#8597a7;text-align:center;">{{strings.footer}}</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

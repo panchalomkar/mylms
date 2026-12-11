@@ -44,4 +44,5 @@ $output = $PAGE->get_renderer('core');
 echo $OUTPUT->header();
 echo $output->render_from_template('local_businessintelligence/dashboard',
     (new \local_businessintelligence\output\dashboard($filters))->export_for_template($output));
+echo \local_businessintelligence\local\reportmail::ui_html();
 echo $OUTPUT->footer();

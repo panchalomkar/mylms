@@ -71,7 +71,8 @@ class analysis_page implements renderable, templatable {
         }
         $iconset = [];
         foreach (['sort' => 'arrow-up-down', 'info' => 'info', 'home' => 'house', 'back' => 'arrow-left',
-                'next' => 'chevron-right', 'chevron' => 'chevron-down', 'play' => 'circle-play'] as $k => $i) {
+                'next' => 'chevron-right', 'prev' => 'chevron-left', 'chevron' => 'chevron-down', 'play' => 'circle-play',
+                'up' => 'arrow-up-right', 'down' => 'arrow-down-right'] as $k => $i) {
             $iconset[] = ['key' => $k, 'svg' => icons::svg($i)];
         }
         return [
@@ -88,6 +89,10 @@ class analysis_page implements renderable, templatable {
             'iconinfo' => icons::svg('info'),
             'icondownload' => icons::svg('download'),
             'iconpdf' => icons::svg('file-text'),
+            'iconmail' => icons::svg('mail'),
+            'iconxlsx' => icons::svg('file-spreadsheet'),
+            'iconmore' => icons::svg('ellipsis-vertical'),
+            'canemail' => has_capability('local/businessintelligence:emailreports', \context_system::instance()),
             'iconrefresh' => icons::svg('refresh-cw'),
             'iconclose' => icons::svg('x'),
             'iconprev' => icons::svg('chevron-left'),

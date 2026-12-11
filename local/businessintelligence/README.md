@@ -26,6 +26,17 @@ Competency filter = learners with a Skill Gap result for that competency.
 Missing source plugins are detected at runtime and simply show 0.
 
 ## Changelog
+**1.9.1** – Report exports and *Send over Email*. Every dashboard card has a ⋮ menu (Export to PDF, Export to CSV,
+Send over Email); report pages get an *Email* button next to CSV / PDF. PDF and CSV files are built on the server with
+the report title, the level on screen, the generation time, the applied filters, the summary figures and the table.
+*Send over Email* sends the report now or on a schedule (daily, weekly on a chosen day, or monthly on a chosen date,
+at a chosen time in the sender's time zone) as a PDF or CSV attachment with an HTML summary e-mail. Schedules can be
+edited, paused and deleted from the *Scheduled Reports* tab; the scheduled task `send_scheduled_reports` (every 5
+minutes) sends the ones that are due. New capability `local/businessintelligence:emailreports` (Manager by default).
+Charts: PDF, Excel (.xlsx) and the e-mail show every chart of the report (funnel, donut, trend, bars, ratings,
+weak competencies) in the dashboard colours above its data; CSV stays plain data. The format pill and the attachment
+name in the e-mail are download links (random-token links, kept 90 days).
+
 **1.8.7** – Date range filter now has a *Custom Range* option with a calendar picker (start/end date, quick selections);
 all report pages, KPIs, trends, drill-downs and CSV exports follow the chosen period. Entities such as `&amp;` are no
 longer shown in popups, tables, charts, filters or exports.

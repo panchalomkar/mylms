@@ -480,7 +480,7 @@ class outcomepage extends analysis {
                         ['label' => self::s('an_outcome_f_trained'), 'value' => $all['trained']],
                         ['label' => self::s('an_outcome_f_data'), 'value' => $all['withdata']],
                         ['label' => self::s('an_outcome_f_positive'), 'value' => $all['positive']],
-                    ]]],
+                    ], 'centered' => true]],
                 ['title' => self::s('an_outcome_chart_lms'), 'info' => self::s('an_outcome_chart_lms_info'), 'chart' => 'vbar',
                     'height' => 290, 'data' => ['categories' => $cats, 'series' => [
                         ['label' => self::s('an_outcome_avgscore'), 'color' => 'chart1', 'values' => $ls],
@@ -564,7 +564,7 @@ class outcomepage extends analysis {
             $level = $info + [
                 'blocks' => $blocks,
                 'table' => [
-                    'title' => $title, 'info' => self::s('an_outcome_table_info'), 'bands' => $bands,
+                    'title' => $title, 'info' => self::s('an_outcome_table_info'), 'bands' => $bands, 'freeze' => 1,
                     'columns' => [
                         ['info' => self::s($path ? 'an_outcome_col_desig_info' : 'an_outcome_col_dept_info')] +
                             self::col('name', $path ? 'lp_col_designation' : 'lp_col_department', 'name', ['sub' => 'kpinames']),
@@ -641,7 +641,8 @@ class outcomepage extends analysis {
                 $row['k' . $i . 'post_d'] = $kv ? self::fmtvalue($kv['post'], $unit) : '';
                 $row['k' . $i . 'chg'] = $kv['change'] ?? null;
                 if ($kv && $kv['change'] !== null) {
-                    $kpichange[$k][] = $kv['change'];
+                    $kpichange[$k][] = ['name' => $u->fullname, 'empid' => (string)$uid, 'unit' => $unit,
+                        'pre' => (float)$kv['pre'], 'post' => (float)$kv['post'], 'change' => (float)$kv['change']];
                 }
             }
             $rows[] = $row;
@@ -649,16 +650,47 @@ class outcomepage extends analysis {
         usort($rows, function($a, $b) {
             return strcmp($a['name'], $b['name']);
         });
-        $cats = $vals = [];
+        // Performance change after training: pre -> post per employee (and KPI) on a track scaled per KPI.
+        $pprows = [];
+        $multi = count($kpichange) > 1;
         foreach ($kpichange as $k => $list) {
-            $cats[] = $k;
-            $vals[] = round(array_sum($list) / count($list), 1);
+            $lo = $hi = null;
+            foreach ($list as $e) {
+                $lo = min($lo ?? $e['pre'], $e['pre'], $e['post']);
+                $hi = max($hi ?? $e['pre'], $e['pre'], $e['post']);
+            }
+            $pad = ($hi - $lo) * 0.12;
+            if ($pad <= 0) {
+                $pad = max(1, abs($hi) * 0.1);
+            }
+            $lo -= $pad;
+            $hi += $pad;
+            foreach ($list as $e) {
+                $sub = $e['empid'] !== '' ? self::s('an_outcome_pp_emp', $e['empid']) : '';
+                $pprows[] = ['name' => $e['name'], 'sub' => $multi ? implode(' · ', array_filter([$sub, $k])) : $sub,
+                    'pre' => self::fmtvalue($e['pre'], $e['unit']), 'post' => self::fmtvalue($e['post'], $e['unit']),
+                    'prep' => round(($e['pre'] - $lo) * 100 / ($hi - $lo), 2),
+                    'postp' => round(($e['post'] - $lo) * 100 / ($hi - $lo), 2),
+                    'change' => $e['change'], 'uid' => (int)$e['empid'], 'sort' => $e['name'] . "\x00" . $k];
+            }
         }
+        usort($pprows, function($a, $b) {
+            return strcmp($a['sort'], $b['sort']);
+        });
+        foreach ($pprows as &$r) {
+            unset($r['sort']);
+        }
+        unset($r);
         return $info + [
-            'blocks' => [['type' => 'chart', 'title' => self::s('an_outcome_kpichart'), 'info' => self::s('an_outcome_kpichart_info'),
-                'chart' => 'vbar', 'height' => 270, 'data' => ['categories' => $cats, 'series' => [
-                    ['label' => self::s('an_outcome_col_change'), 'color' => 'chart2', 'values' => $vals]]],
-                'opts' => ['nolegend' => true, 'barwidth' => 22]]],
+            'blocks' => [['type' => 'prepost', 'title' => self::s('an_outcome_kpichart'),
+                'info' => self::s('an_outcome_kpichart_info'),
+                'heads' => ['name' => self::s('an_outcome_pp_employee'), 'pre' => self::s('an_outcome_pp_pre'),
+                    'post' => self::s('an_outcome_pp_post'), 'change' => self::s('an_outcome_pp_change')],
+                'legend' => ['pre' => self::s('an_outcome_pp_legendpre'), 'post' => self::s('an_outcome_pp_legendpost')],
+                'rows' => $pprows, 'empty' => self::s('an_outcome_pp_empty'), 'perpage' => 6,
+                'filter' => ['all' => self::s('an_outcome_pp_allusers'), 'search' => self::s('an_outcome_pp_searchusers'),
+                    'nomatch' => self::s('an_pick_nomatch'), 'label' => self::s('an_outcome_pp_user')],
+                'showing' => self::s('an_outcome_pp_showing')]],
             'table' => [
                 'title' => self::s('lp_byusers', self::keyname($path[0]) . ' · ' . self::keyname($path[1])),
                 'subtitle' => $kpinames ? self::s('an_outcome_configured', implode(', ', array_keys($kpinames))) : '',
@@ -668,7 +700,7 @@ class outcomepage extends analysis {
                     ['field' => 'period', 'label' => self::s('an_outcome_col_period')],
                     ['field' => 'outcome', 'label' => self::s('an_outcome_col_outcome')]],
                 'searchkeys' => ['name', 'email', 'empid', 'course'],
-                'wide' => true,
+                'wide' => true, 'freeze' => 3,
             ],
         ];
     }

@@ -632,12 +632,25 @@ define([], function() {
             var area = w - labelw;
             var maxw = area * 0.86;
             var cx = area / 2 + 6;
+            var centered = !!(data.centered || opts.centered);
+            if (centered) {
+                // Funnel in the middle of the box; each label sits just outside the widest edge of its own stage.
+                var chars = Math.max.apply(null, stages.map(function(s) {
+                    return Math.max.apply(null, wrap(s.label, 14).map(function(l) {
+                        return l.length;
+                    }));
+                }));
+                labelw = chars * 7.2 + 12;
+                maxw = Math.max(w * 0.32, w - 2 * labelw - 8);
+                cx = w / 2;
+            }
             var pad = 5, sh = (h - pad * 2) / stages.length;
             var svg = svgEl('svg', {viewBox: '0 0 ' + w + ' ' + h, role: 'img'}, box);
             var tip = tooltip(box);
             var fg = color(box, 'fg');
+            var minw = centered ? Math.min(64, maxw * 0.22) : 0;
             var widths = stages.map(function(s) {
-                return (Number(s.value) || 0) / max * maxw;
+                return minw + (Number(s.value) || 0) / max * (maxw - minw);
             });
             stages.forEach(function(s, i) {
                 var top = widths[i], bottom = i + 1 < stages.length ? widths[i + 1] : 0;
@@ -652,8 +665,8 @@ define([], function() {
                 var vt = svgEl('text', {x: cx, y: i === stages.length - 1 ? y0 + sh * 0.4 : midy, 'text-anchor': 'middle',
                     'dominant-baseline': 'middle', 'font-size': 12.5, fill: '#fff', 'pointer-events': 'none'}, svg);
                 vt.textContent = String(Number(s.value) || 0);
-                var lines = wrap(s.label, 12);
-                var lx = cx + (top + bottom) / 4 + 6;
+                var lines = wrap(s.label, centered ? 14 : 12);
+                var lx = centered ? cx + Math.max(top, bottom) / 2 + 8 : cx + (top + bottom) / 4 + 6;
                 var lt = svgEl('text', {x: lx, y: midy - (lines.length - 1) * 7, 'font-size': 12.5, fill: fg,
                     'dominant-baseline': 'middle'}, svg);
                 lines.forEach(function(l, k) {

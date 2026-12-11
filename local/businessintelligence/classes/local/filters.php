@@ -30,6 +30,9 @@ class filters {
     /** Default date range. */
     const DEFAULT_RANGE = '6m';
 
+    /** @var int|null IOMAD company forced by a scheduled report e-mail (null = the current user's company) */
+    public static $companyoverride = null;
+
     /** @var string */
     public $range = self::DEFAULT_RANGE;
     /** @var string */
@@ -352,6 +355,10 @@ class filters {
     public static function company_id(): int {
         global $DB;
         static $cid = null;
+        if (self::$companyoverride !== null) {
+            // Scheduled report e-mails run as their owner inside the owner's company.
+            return (int)self::$companyoverride;
+        }
         if ($cid !== null) {
             return $cid;
         }

@@ -74,6 +74,13 @@ $functions = [
         'ajax'         => true,
         'capabilities' => 'local/businessintelligence:view',
     ],
+    'local_businessintelligence_report_mail' => [
+        'classname'    => 'local_businessintelligence\\external\\report_mail',
+        'description'  => 'Send over email: send a report now, schedule it, list / pause / delete schedules.',
+        'type'         => 'write',
+        'ajax'         => true,
+        'capabilities' => 'local/businessintelligence:view, local/businessintelligence:emailreports',
+    ],
     'local_businessintelligence_push_kpi_measurements' => [
         'classname'    => 'local_businessintelligence\\external\\push_kpi_measurements',
         'description'  => 'External Business KPI measurements pushed by a business system (matched by LMS username).',

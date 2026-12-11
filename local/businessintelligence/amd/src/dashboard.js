@@ -20,8 +20,9 @@
  * @copyright  2026 AkosMD Tech
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-define(['core/ajax', 'core/str', 'local_businessintelligence/charts', 'local_businessintelligence/filters'],
-function(Ajax, Str, Charts, Filters) {
+define(['core/ajax', 'core/str', 'local_businessintelligence/charts', 'local_businessintelligence/filters',
+    'local_businessintelligence/reportmail'],
+function(Ajax, Str, Charts, Filters, ReportMail) {
     'use strict';
 
     var root = null;
@@ -130,7 +131,7 @@ function(Ajax, Str, Charts, Filters) {
                 }
                 switch (type) {
                     case 'funnel':
-                        Charts.funnel(box, c);
+                        Charts.funnel(box, c, {centered: key === 'outcome'});
                         break;
                     case 'line':
                         Charts.line(box, c, {color: 'chart1', suffix: key === 'sessions' ? '%' : ''});
@@ -269,12 +270,15 @@ function(Ajax, Str, Charts, Filters) {
                 Filters.bind(root, state, load);
                 root.querySelector('[data-action="csv"]').addEventListener('click', exportCsv);
                 root.querySelector('[data-action="pdf"]').addEventListener('click', function() {
-                    window.print();
+                    ReportMail.download(root, 'dashboard', 'pdf', 'block');
                 });
+                ReportMail.bindPage(root, 'dashboard');
+                ReportMail.initDashboard(root);
                 load();
                 return null;
             }).catch(function() {
                 Filters.bind(root, state, load);
+                ReportMail.initDashboard(root);
                 load();
             });
         }

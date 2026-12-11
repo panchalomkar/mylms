@@ -21,8 +21,9 @@
  * @copyright  2026 AkosMD Tech
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-define(['core/ajax', 'core/str', 'local_businessintelligence/charts', 'local_businessintelligence/filters'],
-function(Ajax, Str, Charts, Filters) {
+define(['core/ajax', 'core/str', 'local_businessintelligence/charts', 'local_businessintelligence/filters',
+    'local_businessintelligence/reportmail'],
+function(Ajax, Str, Charts, Filters, ReportMail) {
     'use strict';
 
     var NONE = '__none__';
@@ -904,11 +905,16 @@ function(Ajax, Str, Charts, Filters) {
             pos = {level: 'org', dept: '', desig: ''};
             loadPage();
         });
+        // Server-built PDF / e-mail of the level on screen (title, applied filters, figures and table).
+        root.lbiView = function() {
+            return {level: pos.level, dept: pos.dept, desig: pos.desig};
+        };
         root.querySelectorAll('[data-action="pdf"]').forEach(function(b) {
             b.addEventListener('click', function() {
-                window.print();
+                ReportMail.download(root, 'learningpaths', 'pdf', 'page');
             });
         });
+        ReportMail.bindPage(root, 'learningpaths', scopeTitle);
         root.querySelector('[data-action="pagecsv"]').addEventListener('click', function() {
             csv(true);
         });

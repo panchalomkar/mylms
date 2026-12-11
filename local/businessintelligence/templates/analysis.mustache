@@ -13,6 +13,11 @@
                         <span class="lbi-tip lbi-tip-start" role="tooltip">{{titleinfo}}</span>
                     </span>
                      {{> local_businessintelligence/backbutton}}
+
+                      <button type="button" class="lbi-btn lbi-btn-outline" data-action="pagecsv">{{{icondownload}}}<span>{{#str}}exportcsv, local_businessintelligence{{/str}}</span></button>
+                <button type="button" class="lbi-btn lbi-btn-outline" data-action="pdf">{{{iconpdf}}}<span>{{#str}}exportpdf, local_businessintelligence{{/str}}</span></button>
+                <button type="button" class="lbi-btn lbi-btn-outline" data-action="xlsx">{{{iconxlsx}}}<span>{{#str}}exportxlsx, local_businessintelligence{{/str}}</span></button>
+                {{#canemail}}<button type="button" class="lbi-btn lbi-btn-outline" data-action="email">{{{iconmail}}}<span>{{#str}}rm_email, local_businessintelligence{{/str}}</span></button>{{/canemail}}
                 </div>
                 <p class="lbi-intro">{{intro}}</p>
             </div>
@@ -21,8 +26,7 @@
                 {{#links}}
                 <a class="lbi-btn lbi-btn-primary" href="{{url}}">{{{icon}}}<span>{{label}}</span></a>
                 {{/links}}
-                <button type="button" class="lbi-btn lbi-btn-outline" data-action="pagecsv">{{{icondownload}}}<span>{{#str}}exportcsv, local_businessintelligence{{/str}}</span></button>
-                <button type="button" class="lbi-btn lbi-btn-outline" data-action="pdf">{{{iconpdf}}}<span>{{#str}}exportpdf, local_businessintelligence{{/str}}</span></button>
+               
             </div>
         </header>
 
@@ -57,7 +61,7 @@
 
         <div data-region="blocks"></div>
 
-        <div class="lbi-card lbi-lp-tablecard ">
+        <div class="lbi-card lbi-lp-tablecard">
             <div class="lbi-lp-tablehead">
                 <div class="lbi-an-tabletitle">
                     <div class="lbi-lp-cardhead">
@@ -78,6 +82,8 @@
                     </label>
                     <button type="button" class="lbi-btn lbi-btn-outline" data-action="csv">{{{icondownload}}}<span>{{#str}}exportcsv, local_businessintelligence{{/str}}</span></button>
                     <button type="button" class="lbi-btn lbi-btn-outline" data-action="pdf">{{{iconpdf}}}<span>{{#str}}exportpdf, local_businessintelligence{{/str}}</span></button>
+                    <button type="button" class="lbi-btn lbi-btn-outline" data-action="xlsx">{{{iconxlsx}}}<span>{{#str}}exportxlsx, local_businessintelligence{{/str}}</span></button>
+                {{#canemail}}<button type="button" class="lbi-btn lbi-btn-outline" data-action="email">{{{iconmail}}}<span>{{#str}}rm_email, local_businessintelligence{{/str}}</span></button>{{/canemail}}
                 </div>
             </div>
             <div class="lbi-tablewrap lbi-lp-tablewrap">
